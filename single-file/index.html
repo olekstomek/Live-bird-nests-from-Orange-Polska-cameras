@@ -7,7 +7,7 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-mq0jsmGWRiq5c4WbVEMW9UkHqLEKdX45zazpv/HtCiQ='; style-src 'self' 'sha256-SmXXf0FVWXct7PEoajQ/C1JSD2kBoz/kExZM5vYVW6E='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-g4viD5j1AlQ8GVtdzwAgYZrL5/lgT/f0cjqtnx+bL9w='; style-src 'self' 'sha256-SmXXf0FVWXct7PEoajQ/C1JSD2kBoz/kExZM5vYVW6E='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <style>
@@ -1111,6 +1111,68 @@
       );
     }
 
+    // ---- js/wake-lock.js ----
+    // Screen Wake Lock: keeps the screen on while at least one stream plays, like YouTube or Twitch do.
+    // Browsers keep the screen on by themselves only for a video with sound; our videos are muted, so we ask.
+    // No wake lock API (older browsers, plain http): nothing happens. The browser releases the lock itself when
+    // the tab goes to the background, so it is requested again when the tab comes back.
+    // It only stops the screen from dimming and turning off; a manual lock or a system policy still wins.
+
+    const wakeLockSupported = 'wakeLock' in navigator;
+    let wakeWanted = false;     // at least one stream plays
+    let wakeSentinel = null;    // the lock we hold, or null
+    let wakeBusy = false;       // a request() or release() is in progress
+    let wakeReleaseTimer = null;
+    // A stream that rebuffers for a moment must not let a screen that has been idle for a while turn off at once
+    const WAKE_RELEASE_DELAY_MS = 30_000;
+
+    /** Called whenever the tiles change state: true while any stream is playing. */
+    function setScreenAwake(on) {
+      if (on) {
+        clearTimeout(wakeReleaseTimer);
+        wakeReleaseTimer = null;
+        wakeWanted = true;
+        syncWakeLock();
+      } else if (wakeWanted && !wakeReleaseTimer) {
+        wakeReleaseTimer = setTimeout(() => {
+          wakeReleaseTimer = null;
+          wakeWanted = false;
+          syncWakeLock();
+        }, WAKE_RELEASE_DELAY_MS);
+      }
+    }
+
+    async function syncWakeLock() {
+      if (!wakeLockSupported || wakeBusy) return;
+      wakeBusy = true;
+      try {
+        if (wakeWanted && !wakeSentinel && document.visibilityState === 'visible') {
+          const s = await navigator.wakeLock.request('screen');
+          // The tab went to the background while we waited, and the browser has already released the lock:
+          // keep nothing, the next visibilitychange asks again
+          if (s.released) return;
+          // Released by us or by the browser (tab hidden, battery saver): forget it
+          s.addEventListener('release', () => { if (wakeSentinel === s) wakeSentinel = null; });
+          wakeSentinel = s;
+        } else if (!wakeWanted && wakeSentinel) {
+          const s = wakeSentinel;
+          wakeSentinel = null;
+          await s.release();
+        } else {
+          return;
+        }
+      } catch {
+        // Refused (e.g. battery saver, permissions policy): leave the screen to the system, try again on the next change
+        return;
+      } finally {
+        wakeBusy = false;
+      }
+      // Streams may have started or stopped while we waited
+      syncWakeLock();
+    }
+
+    document.addEventListener('visibilitychange', syncWakeLock);
+
     // ---- js/app.js ----
     // Entry point: preferences, the grid of tiles, zoom, visibility, language and the Info dialog.
 
@@ -1165,6 +1227,8 @@
     function updateSummary() {
       const live = tiles.filter(t => t.el.dataset.state === 'live').length;
       const iframes = tiles.filter(t => t.el.dataset.state === 'unknown').length;
+      // Keep the screen on while anything plays (an iframe player counts: we can't see inside it)
+      setScreenAwake(live + iframes > 0);
       const text = tr('summary', live, tiles.length) + (iframes ? tr('summaryIframe', iframes) : '');
       if (text === lastSummary) return;
       $summary.textContent = lastSummary = text;
