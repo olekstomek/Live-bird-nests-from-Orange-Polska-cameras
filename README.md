@@ -6,6 +6,8 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 
 **▶ Open the page: [olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/)** (single-file version: [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/))
 
+![The page with the camera grid and the “Cameras” dialog open](docs/screenshot.jpg)
+
 ## Features
 
 - A grid of cameras, played straight from HLS (`.m3u8`) with [hls.js](https://github.com/video-dev/hls.js), or in iframe mode through the player.syntion.pl pages.
@@ -88,6 +90,8 @@ This page is not affiliated with Orange Polska. The streams come straight from O
 Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazdach ptaków udostępnianych przez Orange Polska na [player.syntion.pl](https://player.syntion.pl/). Strona jest po polsku i po angielsku.
 
 **▶ Otwórz stronę: [olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/)** (wersja jednoplikowa: [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/))
+
+![Strona z siatką kamer i otwartym oknem „Kamery”](docs/screenshot.jpg)
 
 ## Co potrafi
 
