@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
+  <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1><span data-i18n="titlePre">Gniazda ptaków na żywo z kamer </span><span class="brand">Orange Polska</span><span data-i18n="titlePost"></span></h1>
+    <button id="infoBtn" type="button" aria-haspopup="dialog" data-i18n="info">Info</button>
+    <span class="summary" id="summary" role="status" aria-live="polite"></span>
+    <div class="controls">
+      <label><span data-i18n="cols">Kolumny</span>
+        <select id="cols">
+          <option value="auto" data-i18n="auto">auto</option>
+          <option>2</option><option>3</option><option>4</option><option>5</option>
+        </select>
+      </label>
+      <label><span data-i18n="mode">Tryb</span>
+        <select id="mode" data-i18n-title="modeTitle" title="hls: lekki, jeden odtwarzacz na stronę. iframe: strony player.syntion.pl jak w starej wersji">
+          <option value="hls" data-i18n="modeHls">bezpośredni (hls.js)</option>
+          <option value="iframe" data-i18n="modeIframe">iframe (player.syntion.pl)</option>
+        </select>
+      </label>
+      <button id="camsBtn" type="button" aria-haspopup="dialog">Kamery</button>
+      <button id="reload" type="button" data-i18n="reload">Odśwież wszystkie</button>
+    </div>
+    <div class="aside">
+      <button id="langBtn" type="button" lang="en" title="Switch to English">EN</button>
+      <a id="reflink" href="https://mikr.us/?r=olekstomek" target="_blank" rel="noopener sponsored"
+         data-i18n="reflink" data-i18n-title="reflinkTitle"
+         title="Link polecający (reflink) do mikr.us, polskiego hostingu VPS. Otwiera się w nowej karcie.">Serwery VPS mikr.us</a>
+    </div>
+  </header>
+
+  <main class="grid" id="grid"></main>
+  <p class="empty" id="empty" hidden data-i18n="empty">Nie wybrano żadnej kamery. Wybierz je przyciskiem „Kamery” u góry.</p>
+
+  <dialog id="camDialog" aria-labelledby="camDlgTitle">
+    <form method="dialog" class="cam-dlg">
+      <h2 id="camDlgTitle" data-i18n="dlgTitle">Wybór i kolejność kamer</h2>
+      <p class="hint" data-i18n="dlgHint">Transmitowane są tylko zaznaczone kamery, w tej kolejności: w siatce od lewej do prawej, potem kolejny wiersz.
+        Nowo zaznaczona kamera trafia na koniec. Kolejność zmienisz strzałkami albo przeciągając wiersz myszą. Zmiany działają od razu i są zapamiętywane w tej przeglądarce.</p>
+      <div class="cam-tools">
+        <button type="button" data-act="all" data-i18n="all">Zaznacz wszystkie</button>
+        <button type="button" data-act="none" data-i18n="none">Odznacz wszystkie</button>
+        <button type="button" data-act="reset" data-i18n="reset" data-i18n-title="resetTitle" title="Wszystkie kamery w kolejności z konfiguracji">Domyślne</button>
+        <span class="count" id="camCount"></span>
+      </div>
+      <p class="sr-only" id="camLive" aria-live="polite"></p>
+      <div class="cam-list" id="camList"></div>
+      <div class="cam-foot"><button value="close" data-i18n="done">Gotowe</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="infoDialog" aria-labelledby="infoDlgTitle">
+    <form method="dialog" class="cam-dlg">
+      <h2 id="infoDlgTitle" data-i18n="infoTitle">Skąd te kamery?</h2>
+      <div class="info-body" id="infoBody"></div>
+      <div class="cam-foot"><button value="close" data-i18n="close">Zamknij</button></div>
+    </form>
+  </dialog>
+
+  <!-- hls.js "light": no subtitles, alternate audio tracks or DRM, none of which are needed here -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.light.min.js"
+          integrity="sha384-/BeMujhYypqhHfF/9NoUd/mu4azOqthJxhAorPzxz/v+J/NBslwnsuXAKDjKNGMv"
+          crossorigin="anonymous"></script>
+  <!-- The app: ES modules, no build step. single-file/index.html is generated from these files (see README). -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

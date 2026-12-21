@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="pl">
+<!-- GENERATED from index.html, css/ and js/ by tools/build-single-file.mjs. Do not edit by hand. -->
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
+  <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
+  <style>
+    :root {
+      --bg: #111315;
+      --tile: #1b1e21;
+      --border: #2c3035;
+      --text: #e8eaed;
+      --muted: #9aa0a6;
+      --ok: #34c759;
+      --warn: #ffb020;
+      --err: #ff453a;
+      --accent: #ff7900; /* orange */
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text);
+      font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+    header {
+      position: sticky; top: 0; z-index: 10;
+      display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+      padding: 8px 12px; background: rgba(17,19,21,.92); backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+    header h1 .brand { color: var(--accent); }
+    header .aside { display: flex; gap: 10px; align-items: center; }
+    header .aside a { color: var(--muted); text-decoration: none; white-space: nowrap; }
+    header .aside a:hover { color: var(--text); text-decoration: underline; }
+    header .summary { color: var(--muted); }
+    header .controls { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    select, button {
+      background: var(--tile); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 4px 10px; font: inherit; cursor: pointer;
+    }
+    button:hover, select:hover { border-color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* Grid: auto-fill instead of a fixed 4 columns; min(…, 100%) keeps it from overflowing on narrow phones */
+    .grid {
+      --cols: auto-fill;
+      display: grid; gap: 8px; padding: 8px;
+      grid-template-columns: repeat(var(--cols), minmax(min(320px, 100%), 1fr));
+    }
+    .grid[data-cols="2"] { --cols: 2; }
+    .grid[data-cols="3"] { --cols: 3; }
+    .grid[data-cols="4"] { --cols: 4; }
+    .grid[data-cols="5"] { --cols: 5; }
+    /* :where() lowers specificity to (0,1,0) so that body.focus .grid wins in zoom mode */
+    .grid:where([data-cols]:not([data-cols="auto"])) { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+
+    .tile {
+      position: relative; aspect-ratio: 16 / 9;
+      background: var(--tile); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+    }
+    .tile video, .tile iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; background: #000; }
+    .tile .bar {
+      position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 6px;
+      padding: 6px 8px; background: linear-gradient(rgba(0,0,0,.65), transparent);
+      opacity: 0; transition: opacity .15s; pointer-events: none;
+    }
+    /* Bar also visible from the keyboard (focus-within) and on touch screens (no hover) */
+    .tile:hover .bar, .tile:focus-within .bar,
+    .tile[data-state="error"] .bar, .tile[data-state="loading"] .bar, .tile[data-state="ended"] .bar { opacity: 1; }
+    @media (hover: none) { .tile .bar { opacity: 1; } }
+    .tile .bar > * { pointer-events: auto; }
+    .tile .name { font-weight: 600; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+    .tile[data-state="live"] .dot { background: var(--ok); }
+    .tile[data-state="loading"] .dot { background: var(--warn); }
+    .tile[data-state="error"] .dot { background: var(--err); }
+    .tile[data-state="unknown"] .dot { background: var(--accent); }
+    .tile[data-state="ended"] .dot, .tile[data-state="idle"] .dot { background: var(--muted); }
+    .tile .actions { margin-left: auto; display: flex; gap: 4px; }
+    .tile .actions a, .tile .actions button {
+      background: rgba(0,0,0,.5); border: 0; color: var(--text); padding: 2px 8px;
+      border-radius: 4px; text-decoration: none; font-size: 12px; cursor: pointer;
+    }
+    .tile .msg {
+      position: absolute; inset: auto 0 0 0; padding: 6px 8px; font-size: 12px; color: var(--muted);
+      background: linear-gradient(transparent, rgba(0,0,0,.75));
+    }
+    .tile[data-state="live"] .msg, .tile[data-state="unknown"] .msg, .tile .msg:empty { display: none; }
+
+    /* Single-camera zoom: the tile fills the rest of the screen below the header, even when the header wraps */
+    body.focus { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+    body.focus .grid { flex: 1; min-height: 0; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); }
+    body.focus .tile:not(.focused) { display: none; }
+    body.focus .tile.focused { aspect-ratio: auto; }
+    body.focus .tile.focused video { object-fit: contain; }
+
+    .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
+
+    /* Camera selection and order dialog */
+    #camDialog, #infoDialog {
+      background: var(--tile); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
+      padding: 0; width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
+    }
+    #camDialog::backdrop, #infoDialog::backdrop { background: rgba(0,0,0,.6); }
+    #infoDialog { width: min(640px, calc(100vw - 24px)); }
+    .cam-dlg { display: flex; flex-direction: column; max-height: calc(100dvh - 26px); }
+    .cam-dlg h2 { font-size: 15px; margin: 0; padding: 12px 14px 4px; }
+    .cam-dlg .hint { margin: 0; padding: 0 14px 8px; color: var(--muted); font-size: 12px; }
+    .cam-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 0 14px 8px; }
+    .cam-tools .count { margin-left: auto; color: var(--muted); }
+    .cam-list { margin: 0; padding: 0 8px; overflow: auto; flex: 1; min-height: 0; }
+    .cam-list ol, .cam-list ul { list-style: none; margin: 0; padding: 0; }
+    .cam-list h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 6px 0 2px; padding: 4px 6px 0; }
+    .cam-list h3 + * { margin-bottom: 4px; }
+    .cam-list ol + h3, .cam-list ul + h3 { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 6px; }
+    .cam-list .none { margin: 0; padding: 3px 6px; color: var(--muted); font-size: 12px; }
+    .cam-list li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 6px; }
+    .cam-list li:hover { background: rgba(255,255,255,.04); }
+    .cam-list li.off label { color: var(--muted); }
+    .cam-list button[hidden] { display: none; }
+    .cam-list li.dragging { opacity: .4; }
+    .cam-list li.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+    .cam-list li.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+    .cam-list .pos { width: 2.2em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+    .cam-list .handle { width: 1em; text-align: center; cursor: grab; color: var(--muted); user-select: none; flex: none; }
+    .cam-list label { flex: 1; display: flex; gap: 8px; align-items: center; cursor: pointer; min-width: 0; }
+    .cam-list label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cam-list button { padding: 2px 9px; flex: none; }
+    .cam-list button:disabled { opacity: .3; cursor: default; border-color: var(--border); }
+    /* Touch screens: bigger arrow buttons (finger-sized targets) */
+    @media (pointer: coarse) { .cam-list button { min-width: 44px; min-height: 40px; } }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+    .cam-foot { padding: 10px 14px; border-top: 1px solid var(--border); margin-top: 8px; display: flex; justify-content: flex-end; }
+
+    /* Info dialog */
+    .info-body { overflow: auto; flex: 1; min-height: 0; padding: 0 14px; line-height: 1.5; }
+    .info-body h3 { font-size: 13px; margin: 14px 0 4px; }
+    .info-body p { margin: 6px 0; }
+    .info-body ul { margin: 6px 0; padding-left: 18px; }
+    .info-body li { margin: 4px 0; }
+    .info-body a { color: var(--accent); }
+    .info-body .year { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .info-body .src-date { color: var(--muted); font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1><span data-i18n="titlePre">Gniazda ptaków na żywo z kamer </span><span class="brand">Orange Polska</span><span data-i18n="titlePost"></span></h1>
+    <button id="infoBtn" type="button" aria-haspopup="dialog" data-i18n="info">Info</button>
+    <span class="summary" id="summary" role="status" aria-live="polite"></span>
+    <div class="controls">
+      <label><span data-i18n="cols">Kolumny</span>
+        <select id="cols">
+          <option value="auto" data-i18n="auto">auto</option>
+          <option>2</option><option>3</option><option>4</option><option>5</option>
+        </select>
+      </label>
+      <label><span data-i18n="mode">Tryb</span>
+        <select id="mode" data-i18n-title="modeTitle" title="hls: lekki, jeden odtwarzacz na stronę. iframe: strony player.syntion.pl jak w starej wersji">
+          <option value="hls" data-i18n="modeHls">bezpośredni (hls.js)</option>
+          <option value="iframe" data-i18n="modeIframe">iframe (player.syntion.pl)</option>
+        </select>
+      </label>
+      <button id="camsBtn" type="button" aria-haspopup="dialog">Kamery</button>
+      <button id="reload" type="button" data-i18n="reload">Odśwież wszystkie</button>
+    </div>
+    <div class="aside">
+      <button id="langBtn" type="button" lang="en" title="Switch to English">EN</button>
+      <a id="reflink" href="https://mikr.us/?r=olekstomek" target="_blank" rel="noopener sponsored"
+         data-i18n="reflink" data-i18n-title="reflinkTitle"
+         title="Link polecający (reflink) do mikr.us, polskiego hostingu VPS. Otwiera się w nowej karcie.">Serwery VPS mikr.us</a>
+    </div>
+  </header>
+
+  <main class="grid" id="grid"></main>
+  <p class="empty" id="empty" hidden data-i18n="empty">Nie wybrano żadnej kamery. Wybierz je przyciskiem „Kamery” u góry.</p>
+
+  <dialog id="camDialog" aria-labelledby="camDlgTitle">
+    <form method="dialog" class="cam-dlg">
+      <h2 id="camDlgTitle" data-i18n="dlgTitle">Wybór i kolejność kamer</h2>
+      <p class="hint" data-i18n="dlgHint">Transmitowane są tylko zaznaczone kamery, w tej kolejności: w siatce od lewej do prawej, potem kolejny wiersz.
+        Nowo zaznaczona kamera trafia na koniec. Kolejność zmienisz strzałkami albo przeciągając wiersz myszą. Zmiany działają od razu i są zapamiętywane w tej przeglądarce.</p>
+      <div class="cam-tools">
+        <button type="button" data-act="all" data-i18n="all">Zaznacz wszystkie</button>
+        <button type="button" data-act="none" data-i18n="none">Odznacz wszystkie</button>
+        <button type="button" data-act="reset" data-i18n="reset" data-i18n-title="resetTitle" title="Wszystkie kamery w kolejności z konfiguracji">Domyślne</button>
+        <span class="count" id="camCount"></span>
+      </div>
+      <p class="sr-only" id="camLive" aria-live="polite"></p>
+      <div class="cam-list" id="camList"></div>
+      <div class="cam-foot"><button value="close" data-i18n="done">Gotowe</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="infoDialog" aria-labelledby="infoDlgTitle">
+    <form method="dialog" class="cam-dlg">
+      <h2 id="infoDlgTitle" data-i18n="infoTitle">Skąd te kamery?</h2>
+      <div class="info-body" id="infoBody"></div>
+      <div class="cam-foot"><button value="close" data-i18n="close">Zamknij</button></div>
+    </form>
+  </dialog>
+
+  <!-- hls.js "light": no subtitles, alternate audio tracks or DRM, none of which are needed here -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.light.min.js"
+          integrity="sha384-/BeMujhYypqhHfF/9NoUd/mu4azOqthJxhAorPzxz/v+J/NBslwnsuXAKDjKNGMv"
+          crossorigin="anonymous"></script>
+  <script type="module">
+    // ---- js/config.js ----
+    // Configuration: the only place to edit when adding cameras.
+    // id:   HLS stream (.m3u8) id on redir.cache.orange.pl, taken from player.syntion.pl
+    // page: player page on player.syntion.pl ("source" link and iframe mode), null if there is none
+    // en:   optional English name (only where the name holds more than a place name)
+    // The trailing digits of the stream id are its creation timestamp in ms (e.g. 1777378286246 = 2026-04-28).
+    // ---------------------------------------------------------------------------
+    const STREAM_BASE = 'https://redir.cache.orange.pl/sokoly/streaming/falcons/streams/';
+    const PAGE_BASE = 'https://player.syntion.pl/';
+
+    const CAMERAS = [
+      { name: 'Strzelce Opolskie 1',   id: 'S7g4XMToFwgBAxJ51689704275500', page: 'strzelce1' },
+      { name: 'Strzelce Opolskie 2',   id: 'ZdCM6Dorf6jMkbPZ1689704324434', page: 'strzelce2' },
+      { name: 'Konstancin 1',          id: 'CknU8F9pXLVSwTx21689846951349', page: 'konstancin1' },
+      { name: 'Konstancin 2',          id: 'KMGC0dKnb5i1rv7Y1689847021663', page: 'konstancin2' },
+      { name: 'Łódź Brzezińska 1',     id: 'u04DVMuITrabnTJt1693555193588', page: 'lodz_brzezinska_1' },
+      { name: 'Łódź Brzezińska 2',     id: '4hOq2mkFZVoq4oka1693555286845', page: 'lodz_brzezinska_2' },
+      { name: 'Rościce (rybołowy)', en: 'Rościce (ospreys)', id: 'XM7gsASOpF6UIwyb1713207593574', page: 'rosice1' },
+      { name: 'Kwidzyn Lotnicza 1',    id: 'eFwyEgxgp9wvCpSD1693555443893', page: 'kwidzyn_lotnicza_1' },
+      { name: 'Kwidzyn Lotnicza 2',    id: 'tUgMrPazM9Gj5t661693555809505', page: 'kwidzyn_lotnicza_2' },
+      { name: 'Liszkowo 1',            id: 'uafgVBcYPrCnJTiI1693555958574', page: 'liszkowo_1' },
+      { name: 'Liszkowo 2',            id: 'fnmA1n2rifDjFev31693556107388', page: 'liszkowo_2' },
+      { name: 'Zielona Góra 1',        id: 'aRQifaM7jBGwwVhC1709589077879', page: 'zielona_gora_1' },
+      { name: 'Zielona Góra 2',        id: '7CSgC0Coag6QXZbl1709589187564', page: 'zielona_gora_2' },
+      { name: 'Barlinek',              id: 'n4xhc5I3IRbEW9M01742068206669', page: 'barlinek_1' },
+      { name: 'Zieleniewo 1 (rybołowy)', en: 'Zieleniewo 1 (ospreys)', id: 'd4Sfq30WBFOW2Lzq1763636558538', page: 'rybolowy_1' },
+      { name: 'Zieleniewo 2 (rybołowy)', en: 'Zieleniewo 2 (ospreys)', id: 'mREgTXpXUInq9kne1763637621493', page: 'rybolowy_2' },
+      { name: 'Kolibki 1',             id: 'r3h1hpjQMoockd081777378286246', page: null },
+      { name: 'Kolibki 2',             id: 'qsnX7ANwUjnR1Mlz1777378433074', page: null },
+      { name: 'Duninów 1',             id: 'DLK8nQj52CUkIyTZ1777378645272', page: null },
+      // Kolibki and Duninów have no <name>.html pages of their own; they are only listed on the player.syntion.pl home page
+    ];
+
+    // hls.js settings for a "video wall". Each stream is a single 1080p H.264 variant at ~3.3 Mbit/s
+    // (no lower renditions to pick), so 19 visible tiles are ~60 Mbit/s.
+    // The only savings are a small buffer and pausing tiles that are not visible.
+    const HLS_CONFIG = {
+      lowLatencyMode: false,
+      maxBufferLength: 8,          // s; default 30
+      backBufferLength: 0,
+      liveSyncDurationCount: 3,
+    };
+    const RETRY_MIN_MS = 10_000, RETRY_MAX_MS = 120_000, START_STAGGER_MS = 250;
+    const STALL_MIN_MS = 30_000;            // watchdog: this long without progress = stream is stuck (at least 3 × segment duration)
+    const ENDED_CHECK_MS = 10 * 60_000;     // an ended stream is rechecked rarely, with a plain fetch of the playlist
+    const PREFS_KEY = 'multiCamPrefs';
+
+    // Project repository: shown in the Info dialog (ideas and bug reports go to Issues)
+    const REPO_URL = 'https://github.com/olekstomek/Live-bird-nests-from-Orange-Polska-cameras';
+    const ISSUES_URL = REPO_URL + '/issues';
+
+    // ---- js/i18n.js ----
+    // User-facing texts (PL/EN) and the current language.
+    // Plain strings, or functions for texts with parameters.
+
+    const LANGS = ['pl', 'en'];
+    const I18N = {
+      pl: {
+        locale: 'pl-PL',
+        langSwitch: 'Przełącz na polski',
+        docTitle: 'Gniazda ptaków na żywo z kamer Orange Polska',
+        titlePre: 'Gniazda ptaków na żywo z kamer ', titlePost: '',
+        info: 'Info', infoTitle: 'Skąd te kamery?', close: 'Zamknij',
+        reflink: 'Serwery VPS mikr.us',
+        reflinkTitle: 'Link polecający (reflink) do mikr.us, polskiego hostingu VPS. Otwiera się w nowej karcie.',
+        cols: 'Kolumny', auto: 'auto', mode: 'Tryb',
+        modeTitle: 'hls: lekki, jeden odtwarzacz na stronę. iframe: strony player.syntion.pl jak w starej wersji',
+        modeHls: 'bezpośredni (hls.js)', modeIframe: 'iframe (player.syntion.pl)',
+        reload: 'Odśwież wszystkie',
+        empty: 'Nie wybrano żadnej kamery. Wybierz je przyciskiem „Kamery” u góry.',
+        camsBtn: (n, all) => `Kamery (${n}/${all})`,
+        camCount: (n, all) => `wybrane: ${n} z ${all}`,
+        dlgTitle: 'Wybór i kolejność kamer',
+        dlgHint: 'Transmitowane są tylko zaznaczone kamery, w tej kolejności: w siatce od lewej do prawej, potem kolejny wiersz. '
+          + 'Nowo zaznaczona kamera trafia na koniec. Kolejność zmienisz strzałkami albo przeciągając wiersz myszą. '
+          + 'Zmiany działają od razu i są zapamiętywane w tej przeglądarce.',
+        all: 'Zaznacz wszystkie', none: 'Odznacz wszystkie', reset: 'Domyślne',
+        resetTitle: 'Wszystkie kamery w kolejności z konfiguracji', done: 'Gotowe',
+        onTitle: 'Wybrane (w kolejności w siatce)', offTitle: 'Niewybrane (zaznacz, żeby dodać na koniec)',
+        noneSel: 'Brak. Zaznacz kamery poniżej.',
+        dragTitle: 'Przeciągnij, żeby zmienić kolejność', up: 'Wyżej', down: 'Niżej',
+        upAria: n => `Przesuń wyżej: ${n}`, downAria: n => `Przesuń niżej: ${n}`,
+        pos: (n, p, c) => `${n}: pozycja ${p} z ${c}`,
+        selected: pos => `Wybrana. ${pos}`,
+        unselected: (n, c, all) => `${n}: odznaczona. Wybrane: ${c} z ${all}`,
+        allMsg: all => `Zaznaczono wszystkie: ${all}`, noneMsg: 'Odznaczono wszystkie',
+        resetConfirm: 'Przywrócić wszystkie kamery w domyślnej kolejności? Obecna kolejność zostanie utracona.',
+        resetMsg: 'Przywrócono domyślne: wszystkie kamery w kolejności z konfiguracji',
+        summary: (live, n) => `na żywo: ${live} / ${n}`,
+        summaryIframe: n => `, w iframe (stan nieznany): ${n}`,
+        zoomTitle: 'Powiększ / wróć', zoom: n => `Powiększ: ${n}`, unzoom: n => `Wróć do siatki: ${n}`,
+        source: 'źródło', sourceTitle: 'Otwórz źródło', sourceAria: n => `Źródło: ${n} (nowa karta)`,
+        player: n => `Odtwarzacz: ${n}`, liveView: n => `Podgląd na żywo: ${n}`,
+        idleBg: 'Wstrzymane (karta w tle)', idleOff: 'Wstrzymane (poza ekranem)',
+        queued: 'Czekam w kolejce…', connecting: 'Łączenie…', buffering: 'Buforowanie…', resuming: 'Wznawianie…',
+        noSignal: 'Brak sygnału', noSignalCode: code => `Brak sygnału (${code})`, playError: d => `Błąd odtwarzania (${d})`,
+        noData: 'Brak nowych danych', noUrl: 'Brak adresu strumienia w konfiguracji.',
+        noHls: 'Przeglądarka nie obsługuje HLS.',
+        noHlsLib: 'Nie udało się wczytać biblioteki hls.js (CDN zablokowany lub niedostępny).',
+        retry: (why, s) => `${why}. Ponowię za ${s} s.`,
+        ended: time => `Transmisja zakończona. Sprawdzę ponownie ok. ${time}.`,
+      },
+      en: {
+        locale: 'en-GB',
+        langSwitch: 'Switch to English',
+        docTitle: 'Live bird nests from Orange Polska cameras',
+        titlePre: 'Live bird nests from ', titlePost: ' cameras',
+        info: 'Info', infoTitle: 'Where do these cameras come from?', close: 'Close',
+        reflink: 'mikr.us VPS servers',
+        reflinkTitle: 'Referral link (reflink) to mikr.us, a Polish VPS host. Opens in a new tab.',
+        cols: 'Columns', auto: 'auto', mode: 'Mode',
+        modeTitle: 'hls: lightweight, one player for the page. iframe: player.syntion.pl pages, as in the old version',
+        modeHls: 'direct (hls.js)', modeIframe: 'iframe (player.syntion.pl)',
+        reload: 'Reload all',
+        empty: 'No camera selected. Pick some with the “Cameras” button at the top.',
+        camsBtn: (n, all) => `Cameras (${n}/${all})`,
+        camCount: (n, all) => `selected: ${n} of ${all}`,
+        dlgTitle: 'Camera selection and order',
+        dlgHint: 'Only the selected cameras are streamed, in this order: left to right in the grid, then the next row. '
+          + 'A newly selected camera goes to the end. Change the order with the arrows or by dragging a row with the mouse. '
+          + 'Changes apply at once and are remembered in this browser.',
+        all: 'Select all', none: 'Deselect all', reset: 'Default',
+        resetTitle: 'All cameras in the configured order', done: 'Done',
+        onTitle: 'Selected (in grid order)', offTitle: 'Not selected (tick to add at the end)',
+        noneSel: 'None. Tick cameras below.',
+        dragTitle: 'Drag to change the order', up: 'Up', down: 'Down',
+        upAria: n => `Move up: ${n}`, downAria: n => `Move down: ${n}`,
+        pos: (n, p, c) => `${n}: position ${p} of ${c}`,
+        selected: pos => `Selected. ${pos}`,
+        unselected: (n, c, all) => `${n}: deselected. Selected: ${c} of ${all}`,
+        allMsg: all => `All selected: ${all}`, noneMsg: 'All deselected',
+        resetConfirm: 'Restore all cameras in the default order? The current order will be lost.',
+        resetMsg: 'Defaults restored: all cameras in the configured order',
+        summary: (live, n) => `live: ${live} / ${n}`,
+        summaryIframe: n => `, in iframe (state unknown): ${n}`,
+        zoomTitle: 'Zoom in / back', zoom: n => `Zoom in: ${n}`, unzoom: n => `Back to grid: ${n}`,
+        source: 'source', sourceTitle: 'Open the source', sourceAria: n => `Source: ${n} (new tab)`,
+        player: n => `Player: ${n}`, liveView: n => `Live view: ${n}`,
+        idleBg: 'Paused (tab in background)', idleOff: 'Paused (off screen)',
+        queued: 'Waiting in queue…', connecting: 'Connecting…', buffering: 'Buffering…', resuming: 'Resuming…',
+        noSignal: 'No signal', noSignalCode: code => `No signal (${code})`, playError: d => `Playback error (${d})`,
+        noData: 'No new data', noUrl: 'No stream address in the configuration.',
+        noHls: 'This browser does not support HLS.',
+        noHlsLib: 'Could not load the hls.js library (CDN blocked or unavailable).',
+        retry: (why, s) => `${why}. Retrying in ${s} s.`,
+        ended: time => `Stream ended. Will check again around ${time}.`,
+      },
+    };
+
+    // Language: an explicit choice (saved) wins; otherwise the first of the browser's languages that we have, else English.
+    // The browser-derived language is not saved, so a later change of browser settings still applies.
+    const browserLang = () => (navigator.languages?.length ? navigator.languages : [navigator.language || ''])
+      .map(l => String(l).slice(0, 2).toLowerCase()).find(l => LANGS.includes(l)) || 'en';
+
+    /** Current language. An ES module live binding: importers always see the current value. */
+    let lang = 'en';
+    function setLang(value) { lang = value; }
+
+    const tr = (key, ...args) => { const v = I18N[lang][key] ?? I18N.pl[key]; return typeof v === 'function' ? v(...args) : v; };
+    const camName = cam => (lang === 'en' && cam.en) || cam.name;
+
+    // ---- js/tile.js ----
+    // One tile = one camera: the player (hls.js, native HLS or iframe), its state, timers and retries.
+    // Also the start queue that spreads stream starts over time.
+
+    // hls.js is loaded as a classic <script> (with SRI) before the modules, so it is a global here
+    const Hls = globalThis.Hls;
+    const hlsLoaded = typeof Hls !== 'undefined';
+    const hlsSupported = hlsLoaded && Hls.isSupported();
+    const nativeHls = document.createElement('video').canPlayType('application/vnd.apple.mpegurl') !== '';
+
+    /**
+     * Links from the tiles back to the page; app.js fills them in.
+     * Keeps this module free of the grid, zoom and settings code.
+     */
+    const tileHooks = {
+      iframeMode: () => false,        // "iframe" picked in the Mode select
+      isFocused: _tile => false,      // the tile is the zoomed one
+      toggleFocus: _tile => {},
+      onStateChange: () => {},        // e.g. refresh the "live: x / y" summary
+    };
+
+    // Tile messages are passed as functions, so a language switch can render them again
+    const idleMsg = () => tr(document.hidden ? 'idleBg' : 'idleOff');
+    const clock = at => new Date(at).toLocaleTimeString(tr('locale'), { hour: '2-digit', minute: '2-digit' });
+
+    // Start queue: one start every START_STAGGER_MS so 19 streams don't open at the same moment.
+    // A real queue (not a precomputed "next slot" time): a tile stopped while waiting leaves no gap behind.
+    const startQueue = [];
+    let pumpTimer = null;
+    function queueStart(tile) {
+      if (!tile.queued) { tile.queued = true; startQueue.push(tile); }
+      tile.setState('loading', () => tr('queued'));
+      pump();
+    }
+    function dequeue(tile) {
+      if (!tile.queued) return;
+      tile.queued = false;
+      startQueue.splice(startQueue.indexOf(tile), 1);
+    }
+    function pump() {
+      if (pumpTimer || !startQueue.length) return;
+      const t = startQueue.shift();
+      t.queued = false;
+      t.start();
+      pumpTimer = setTimeout(() => { pumpTimer = null; pump(); }, START_STAGGER_MS);
+    }
+
+    /** One tile = one camera. Owns its player, state, timers and retry counter. */
+    class CameraTile {
+      constructor(cam) {
+        this.cam = cam;
+        this.streamUrl = cam.id ? STREAM_BASE + cam.id + '.m3u8' : null;
+        this.pageUrl = cam.page ? PAGE_BASE + cam.page + '.html' : null;
+        this.hls = null;
+        this.media = null;
+        this.gen = 0;                // bumped on every stop(): stale events and timers can tell they are outdated
+        this.retryMs = RETRY_MIN_MS;
+        this.retryTimer = this.stallTimer = this.endedTimer = null;
+        this.queued = false;         // waiting in startQueue
+        this.stallMs = STALL_MIN_MS;
+        this.visible = false;
+        this.manifestReady = false;
+        this.mediaRecovered = false;
+
+        // DOM without innerHTML
+        const el = this.el = document.createElement('section');
+        el.className = 'tile';
+        const bar = document.createElement('div'); bar.className = 'bar';
+        const dot = document.createElement('span'); dot.className = 'dot'; dot.setAttribute('aria-hidden', 'true');
+        const name = this.$name = document.createElement('span'); name.className = 'name';
+        const actions = document.createElement('span'); actions.className = 'actions';
+        const btn = this.focusBtn = document.createElement('button');
+        btn.type = 'button'; btn.textContent = '⤢';
+        btn.setAttribute('aria-pressed', 'false');
+        btn.addEventListener('click', () => tileHooks.toggleFocus(this));
+        actions.append(btn);
+        if (this.pageUrl) {
+          const a = this.$src = document.createElement('a');
+          a.href = this.pageUrl; a.target = '_blank'; a.rel = 'noopener';
+          actions.append(a);
+        }
+        bar.append(dot, name, actions);
+        this.$msg = document.createElement('div'); this.$msg.className = 'msg';
+        el.append(bar, this.$msg);
+        this.msgFn = null;
+        this.relabel();
+        // Double-click on the picture toggles zoom; not on buttons and links (otherwise click+click+dblclick = 3 toggles)
+        el.addEventListener('dblclick', e => { if (!e.target.closest('.actions')) tileHooks.toggleFocus(this); });
+      }
+
+      /** All texts of the tile, in the current language (also called on a language switch). */
+      relabel() {
+        const n = camName(this.cam);
+        this.el.setAttribute('aria-label', n);
+        this.$name.textContent = n;
+        this.focusBtn.title = tr('zoomTitle');
+        this.focusBtn.setAttribute('aria-label', tileHooks.isFocused(this) ? tr('unzoom', n) : tr('zoom', n));
+        if (this.$src) {
+          this.$src.textContent = tr('source'); this.$src.title = tr('sourceTitle');
+          this.$src.setAttribute('aria-label', tr('sourceAria', n));
+        }
+        if (this.media?.tagName === 'IFRAME') this.media.title = tr('player', n);
+        if (this.media?.tagName === 'VIDEO') this.media.setAttribute('aria-label', tr('liveView', n));
+        this.$msg.textContent = this.msgFn ? this.msgFn() : '';
+      }
+
+      usesIframe() { return tileHooks.iframeMode() && !!this.pageUrl; }
+
+      /** msg: a function returning the text (re-run on a language switch), or nothing */
+      setState(state, msg = null) {
+        this.el.dataset.state = state;
+        this.msgFn = msg;
+        this.$msg.textContent = msg ? msg() : '';
+        tileHooks.onStateChange();
+      }
+
+      start() {
+        this.stop();
+        if (!this.visible) return this.setState('idle', idleMsg);
+        if (this.usesIframe()) return this.startIframe();
+        if (!this.streamUrl) return this.setState('error', () => tr('noUrl'));
+        this.startVideo();
+      }
+
+      startIframe() {
+        const f = document.createElement('iframe');
+        f.src = this.pageUrl;
+        f.title = tr('player', camName(this.cam));
+        f.allow = 'autoplay; fullscreen';
+        f.allowFullscreen = true;
+        f.referrerPolicy = 'no-referrer';
+        f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+        f.loading = 'lazy';
+        this.media = f;
+        this.el.prepend(f);
+        this.setState('unknown'); // player state is unknown inside an iframe
+      }
+
+      startVideo() {
+        const gen = this.gen;
+        const live = () => gen === this.gen;
+        const v = document.createElement('video');
+        Object.assign(v, { muted: true, autoplay: true, playsInline: true, controls: false });
+        v.setAttribute('aria-label', tr('liveView', camName(this.cam)));
+        v.addEventListener('playing', () => {
+          if (!live()) return;
+          this.disarmStall();
+          this.retryMs = RETRY_MIN_MS;
+          this.setState('live');
+        });
+        v.addEventListener('waiting', () => {
+          if (!live() || !this.visible) return;
+          this.setState('loading', () => tr('buffering'));
+          this.armStall();
+        });
+        this.media = v;
+        this.el.prepend(v);
+        this.setState('loading', () => tr('connecting'));
+        this.armStall();
+
+        if (hlsSupported) {
+          const hls = this.hls = new Hls(HLS_CONFIG);
+          // fail() destroys the hls.js instance, so defer it out of the current hls.js event callback
+          const later = fn => queueMicrotask(() => { if (live() && this.hls === hls) fn(); });
+
+          // A playlist with #EXT-X-ENDLIST (live=false) = stream has ended. Checked already on the manifest,
+          // before hls.js starts fetching segments.
+          hls.on(Hls.Events.MANIFEST_LOADED, (_e, data) => {
+            const details = data.levels?.[0]?.details;
+            if (details && !details.live) { hls.stopLoad(); later(() => this.markEnded()); }
+          });
+          hls.on(Hls.Events.MANIFEST_PARSED, () => { this.manifestReady = true; });
+          hls.on(Hls.Events.LEVEL_LOADED, (_e, data) => {
+            if (!data.details.live) { hls.stopLoad(); return later(() => this.markEnded()); }
+            // Watchdog scaled to segment duration (Konstancin 1 has ~62 s segments)
+            const ms = Math.max(STALL_MIN_MS, data.details.targetduration * 3000);
+            if (ms !== this.stallMs) { this.stallMs = ms; if (this.stallTimer) { this.disarmStall(); this.armStall(); } }
+          });
+          hls.on(Hls.Events.ERROR, (_e, data) => {
+            if (!data.fatal) return;
+            // Decoder/buffer error: hls.js recommends trying recoverMediaError() first (once per instance)
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !this.mediaRecovered) {
+              this.mediaRecovered = true;
+              hls.recoverMediaError();
+              return;
+            }
+            // Network error on the manifest = camera offline (e.g. 404) or missing CORS headers for this origin
+            const code = data.response?.code || data.details;
+            const why = data.type === Hls.ErrorTypes.NETWORK_ERROR
+              ? () => tr('noSignalCode', code)
+              : () => tr('playError', data.details);
+            later(() => this.fail(why));
+          });
+          hls.loadSource(this.streamUrl);
+          hls.attachMedia(v);
+        } else if (nativeHls) {
+          v.src = this.streamUrl; // Safari / iOS without MSE: native HLS
+          v.addEventListener('error', () => { if (live()) this.fail(() => tr('noSignal')); });
+          v.addEventListener('ended', () => { if (live()) this.markEnded(); });
+        } else {
+          this.disarmStall();
+          this.setState('error', () => tr(hlsLoaded ? 'noHls' : 'noHlsLib'));
+          return;
+        }
+        v.play().catch(() => { /* autoplay kicks in once data is loaded */ });
+      }
+
+      armStall() {
+        if (this.stallTimer) return;
+        const gen = this.gen;
+        this.stallTimer = setTimeout(() => {
+          this.stallTimer = null;
+          if (gen === this.gen) this.fail(() => tr('noData'));
+        }, this.stallMs);
+      }
+      disarmStall() { clearTimeout(this.stallTimer); this.stallTimer = null; }
+
+      /** reason: a function returning the text */
+      fail(reason) {
+        this.stop();
+        const s = Math.round(this.retryMs / 1000);
+        this.setState('error', () => tr('retry', reason(), s));
+        this.retryTimer = setTimeout(() => { this.retryTimer = null; this.start(); }, this.retryMs);
+        this.retryMs = Math.min(this.retryMs * 2, RETRY_MAX_MS); // backoff: 10 → 20 → 40 → … → 120 s
+      }
+
+      /** ENDLIST: instead of restarting hls.js every 2 min, fetch just the playlist every 10 min. */
+      markEnded() {
+        this.stop();
+        const at = Date.now() + ENDED_CHECK_MS;
+        this.setState('ended', () => tr('ended', clock(at)));
+        const gen = this.gen;
+        this.endedTimer = setTimeout(async () => {
+          this.endedTimer = null;
+          let resumed = false;
+          try {
+            const r = await fetch(this.streamUrl, { cache: 'no-store' });
+            resumed = r.ok && !(await r.text()).includes('#EXT-X-ENDLIST');
+          } catch { /* still treated as ended */ }
+          if (gen !== this.gen) return;  // a reload happened in the meantime
+          if (resumed) this.start(); else this.markEnded();
+        }, ENDED_CHECK_MS);
+      }
+
+      stop() {
+        this.gen++;
+        dequeue(this);
+        clearTimeout(this.retryTimer); clearTimeout(this.endedTimer);
+        this.retryTimer = this.endedTimer = null;
+        this.disarmStall();
+        this.manifestReady = false;
+        this.mediaRecovered = false;
+        if (this.hls) { this.hls.destroy(); this.hls = null; }
+        if (this.media) {
+          if (this.media.tagName === 'VIDEO') { this.media.removeAttribute('src'); this.media.load(); }
+          this.media.remove();
+          this.media = null;
+        }
+      }
+
+      isBusy() { return !!(this.media || this.queued || this.retryTimer || this.endedTimer); }
+
+      /** Tile off screen or tab in background: stop downloading and decoding. */
+      setVisible(visible) {
+        if (this.visible === visible) return;
+        this.visible = visible;
+
+        if (this.usesIframe()) {
+          if (visible) { if (!this.isBusy()) queueStart(this); }
+          // Background tab: the browser throttles iframes itself, and removing them would force reloading all of them on return
+          else if (this.media && !document.hidden) { this.stop(); this.setState('idle', idleMsg); }
+          return;
+        }
+
+        if (visible) {
+          if (this.hls && this.manifestReady) {
+            this.hls.startLoad(-1);   // for live, -1 = from the live edge
+            this.setState('loading', () => tr('resuming'));
+            this.armStall();
+            this.media?.play().catch(() => {});
+          } else if (!this.isBusy()) {
+            queueStart(this);
+          }
+        } else if (this.hls && this.manifestReady) {
+          // Manifest is loaded: pausing the download is enough, hls.js jumps back to the live edge on resume
+          this.hls.stopLoad();
+          this.media?.pause();
+          this.disarmStall();
+          this.setState('idle', idleMsg);
+        } else if (this.media || this.queued) {
+          // Manifest not loaded yet (or native HLS): stopLoad() would abort it for good, so tear everything down
+          this.stop();
+          this.setState('idle', idleMsg);
+        }
+        // In the error and "ended" states the timers keep running; start() checks visibility itself.
+      }
+    }
+
+    // ---- js/selection.js ----
+    // Camera selection and order (which tiles are in the grid, and in what order).
+    // Cameras are keyed by stream id; unknown ids (e.g. a camera removed from CAMERAS) are dropped,
+    // and cameras new to the configuration are appended at the end, enabled.
+
+    const camById = new Map(CAMERAS.map(c => [c.id, c]));
+    if (camById.size !== CAMERAS.length) console.warn('CAMERAS: duplicate stream ids, only the first of each is used');
+
+    const defaultSelection = () => ({ order: [...camById.keys()], off: new Set() });
+
+    /** p: the saved preferences ({ order, off }), possibly missing or malformed */
+    function loadSelection(p) {
+      const known = v => typeof v === 'string' && camById.has(v);
+      const order = [...new Set(Array.isArray(p?.order) ? p.order.filter(known) : [])];
+      for (const id of camById.keys()) if (!order.includes(id)) order.push(id);
+      return normalize({ order, off: new Set(Array.isArray(p?.off) ? p.off.filter(known) : []) });
+    }
+
+    /** Selected cameras always come first (in grid order), unselected ones after them */
+    function normalize(s) {
+      s.order = [...s.order.filter(id => !s.off.has(id)), ...s.order.filter(id => s.off.has(id))];
+      return s;
+    }
+
+    /** The current selection. An ES module live binding: importers always see the current value. */
+    let sel = defaultSelection();
+    function setSel(value) { sel = value; }
+
+    const selectedCount = () => sel.order.length - sel.off.size;
+    const isDefault = () => selectedCount() === camById.size && sel.order.every((id, i) => id === CAMERAS[i].id);
+
+    /** Moves a selected camera to index `to` (clamped to the selected ones). Returns false if nothing moved. */
+    function moveCam(id, to) {
+      const from = sel.order.indexOf(id);
+      to = Math.max(0, Math.min(selectedCount() - 1, to));
+      if (from < 0 || sel.off.has(id) || from === to) return false;
+      sel.order.splice(from, 1);
+      sel.order.splice(to, 0, id);
+      return true;
+    }
+
+    // ---- js/dom.js ----
+    // Small DOM helper: builds elements without innerHTML.
+
+    /** el('a', { href, textContent }, ...children) */
+    function el(tag, props = {}, ...children) {
+      const e = Object.assign(document.createElement(tag), props);
+      e.append(...children);
+      return e;
+    }
+
+    /**
+     * A click on the backdrop closes the dialog. Both press and release must be on it, so that a text selection
+     * dragged out of the dialog doesn't close it (the form fills the whole dialog, so only the backdrop targets the dialog).
+     */
+    function closeOnBackdrop(dialog) {
+      let pressedOnBackdrop = false;
+      dialog.addEventListener('pointerdown', e => { pressedOnBackdrop = e.target === dialog; });
+      dialog.addEventListener('click', e => { if (pressedOnBackdrop && e.target === dialog) dialog.close(); });
+    }
+
+    // ---- js/camera-dialog.js ----
+    // The "Cameras" dialog: pick cameras and set their order (checkboxes, arrow buttons, mouse drag and drop).
+
+    /** app.js sets applySelection: syncs the grid with the selection and saves it. */
+    const dialogHooks = { applySelection: () => {} };
+
+    const $dlg = document.getElementById('camDialog');
+    const $camsBtn = document.getElementById('camsBtn');
+    const $camList = document.getElementById('camList');
+
+    function renderCamList() {
+      const last = selectedCount() - 1;
+      const row = (id, i) => {
+        const cam = camById.get(id), on = i <= last;
+        const li = el('li', { draggable: on, className: on ? '' : 'off' },
+          el('span', { className: 'pos', textContent: on ? `${i + 1}.` : '' }),
+          el('span', { className: 'handle', textContent: on ? '⠿' : '', title: on ? tr('dragTitle') : '' }),
+          el('label', {}, el('input', { type: 'checkbox', checked: on }), el('span', { textContent: camName(cam) })),
+          el('button', { type: 'button', textContent: '↑', disabled: !on || i === 0, hidden: !on, title: tr('up') }),
+          el('button', { type: 'button', textContent: '↓', disabled: !on || i === last, hidden: !on, title: tr('down') }));
+        li.dataset.id = id;
+        li.querySelector('.handle').setAttribute('aria-hidden', 'true');
+        const [up, down] = li.querySelectorAll('button');
+        up.dataset.act = 'up'; up.setAttribute('aria-label', tr('upAria', camName(cam)));
+        down.dataset.act = 'down'; down.setAttribute('aria-label', tr('downAria', camName(cam)));
+        return li;
+      };
+      const rows = sel.order.map(row);
+      // Two real lists with headings instead of a separator row, so screen readers count only cameras
+      const list = (tag, titleId, items) => { const l = el(tag, {}, ...items); l.setAttribute('aria-labelledby', titleId); return l; };
+      const parts = [el('h3', { id: 'camOnTitle', textContent: tr('onTitle') }),
+        last >= 0 ? list('ol', 'camOnTitle', rows.slice(0, last + 1)) : el('p', { className: 'none', textContent: tr('noneSel') })];
+      if (last < rows.length - 1) {
+        parts.push(el('h3', { id: 'camOffTitle', textContent: tr('offTitle') }),
+          list('ul', 'camOffTitle', rows.slice(last + 1)));
+      }
+      $camList.replaceChildren(...parts);
+    }
+
+    const $camLive = document.getElementById('camLive');
+    /** Screen reader announcement; the same text twice in a row would not be read again, so clear it first. */
+    function announce(text) {
+      $camLive.textContent = '';
+      requestAnimationFrame(() => { $camLive.textContent = text; });
+    }
+    const posText = id => tr('pos', camName(camById.get(id)), sel.order.indexOf(id) + 1, selectedCount());
+
+    /** After re-rendering the list, restores focus to the same row control (so the arrows can keep moving it). */
+    function refreshList(id, act) {
+      dialogHooks.applySelection();
+      renderCamList();
+      if (!id) return;
+      const li = $camList.querySelector(`li[data-id="${CSS.escape(id)}"]`);
+      let target = li?.querySelector(act === 'toggle' ? 'input' : `[data-act="${act}"]`);
+      if (target?.disabled) target = li.querySelector('button:not(:disabled)');
+      target?.focus();
+      li?.scrollIntoView({ block: 'nearest' });
+    }
+
+    $camList.addEventListener('change', e => {
+      const id = e.target.closest('li')?.dataset.id;
+      if (!id || e.target.type !== 'checkbox') return;
+      if (e.target.checked) {
+        // A newly selected camera goes to the end of the selected ones, so the order of ticking is the tile order
+        sel.off.delete(id);
+        const othersSelected = selectedCount() - 1; // they occupy indices 0..othersSelected-1 (normalized)
+        sel.order.splice(sel.order.indexOf(id), 1);
+        sel.order.splice(othersSelected, 0, id);
+      } else {
+        sel.off.add(id);
+      }
+      normalize(sel);
+      refreshList(id, 'toggle');
+      announce(e.target.checked
+        ? tr('selected', posText(id))
+        : tr('unselected', camName(camById.get(id)), selectedCount(), camById.size));
+    });
+    $camList.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn) return;
+      const id = btn.closest('li').dataset.id;
+      if (moveCam(id, sel.order.indexOf(id) + (btn.dataset.act === 'up' ? -1 : 1))) {
+        refreshList(id, btn.dataset.act);
+        announce(posText(id));
+      }
+    });
+    document.querySelector('.cam-tools').addEventListener('click', e => {
+      const act = e.target.closest('button')?.dataset.act;
+      let msg;
+      if (act === 'all') { sel.off.clear(); msg = tr('allMsg', camById.size); }
+      else if (act === 'none') { sel.off = new Set(sel.order); msg = tr('noneMsg'); } // order is kept, so "select all" restores it
+      else if (act === 'reset') {
+        // The custom order is lost for good (it is saved right away), so ask first
+        if (isDefault() || !confirm(tr('resetConfirm'))) return;
+        setSel(defaultSelection());
+        msg = tr('resetMsg');
+      }
+      else return;
+      refreshList();
+      announce(msg);
+    });
+
+    // Row drag and drop (mouse). On touch and keyboard, the arrow buttons do the job.
+    let dragId = null;
+    const clearDropMarks = () => $camList.querySelectorAll('.drop-before, .drop-after')
+      .forEach(li => li.classList.remove('drop-before', 'drop-after'));
+    const dropAfter = (li, e) => { const r = li.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
+    /** The row under the pointer, if our own drag can be dropped there (another selected camera); otherwise null. */
+    const dropTarget = e => {
+      const li = e.target.closest?.('li[data-id]');
+      if (!dragId || !li || li.dataset.id === dragId || sel.off.has(li.dataset.id) || sel.off.has(dragId)) return null;
+      return li;
+    };
+    $camList.addEventListener('dragstart', e => {
+      const li = e.target.closest?.('li[data-id]');
+      if (!li || sel.off.has(li.dataset.id)) return;
+      dragId = li.dataset.id;
+      li.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', dragId);
+    });
+    $camList.addEventListener('dragover', e => {
+      if (!dragId) return; // foreign drags (text, links, files) are not accepted
+      clearDropMarks();
+      const li = dropTarget(e);
+      if (!li) return;     // no preventDefault: the cursor shows "can't drop here"
+      e.preventDefault();
+      li.classList.add(dropAfter(li, e) ? 'drop-after' : 'drop-before');
+    });
+    $camList.addEventListener('dragleave', e => { if (!$camList.contains(e.relatedTarget)) clearDropMarks(); });
+    $camList.addEventListener('drop', e => {
+      const li = dropTarget(e);
+      const id = dragId;
+      // Reset here: renderCamList() below replaces the source <li>, so its dragend never reaches $camList
+      dragId = null;
+      clearDropMarks();
+      if (!li) return;
+      e.preventDefault();
+      const targetId = li.dataset.id, after = dropAfter(li, e);
+      sel.order.splice(sel.order.indexOf(id), 1);
+      sel.order.splice(sel.order.indexOf(targetId) + (after ? 1 : 0), 0, id);
+      normalize(sel);
+      refreshList();
+      announce(posText(id));
+    });
+    $camList.addEventListener('dragend', () => {
+      dragId = null;
+      clearDropMarks();
+      $camList.querySelector('.dragging')?.classList.remove('dragging');
+    });
+
+    $camsBtn.addEventListener('click', () => {
+      renderCamList();
+      $dlg.showModal();
+      $camList.querySelector('input')?.focus(); // start on the list, not on "Zaznacz wszystkie"
+    });
+    $dlg.addEventListener('close', () => $camsBtn.focus());
+    closeOnBackdrop($dlg);
+
+    // ---- js/info.js ----
+    // Info dialog: a summary of the Orange Polska press office blog posts listed in SOURCES,
+    // plus a note about this page and its repository.
+
+    const INFO = {
+      pl: {
+        intro: 'Kamery pokazują gniazda ptaków drapieżnych i sów, głównie na wieżach stacji bazowych Orange Polska '
+          + '(czyli masztach sieci komórkowej), a od 2026 r. także gniazda bielika i rybołowa w lesie. Orange robi to razem z firmą NetWorks! '
+          + 'i organizacjami ochrony przyrody, a obraz z kamer trafia do internetu przez sieć Orange.',
+        timeline: [
+          ['2012', 'Transmisja z gniazda bielików: Lasy Państwowe i Komitet Ochrony Orłów zamontowały kamerę przy gnieździe, '
+            + 'a Orange dał łącze, m.in. ponad 500 m światłowodu przez las do najbliższej leśniczówki. '
+            + 'Para Orzeł i Reszka wychowała dwa młode, Szpona i Lotka, a w szczycie oglądało je 2,5 tys. osób naraz.'],
+          ['2014', 'Z PSE i Lasami Państwowymi Orange uruchomił kamerę na podczerwień przy gnieździe rybołowa na słupie '
+            + 'energetycznym w Nadleśnictwie Lipka. Zasilał ją panel fotowoltaiczny z akumulatorem, a obraz szedł przez '
+            + 'sieć CDMA. W Polsce żyło wtedy tylko 30 par rybołowów.'],
+          ['2021', 'Na wieży stacji bazowej w Rożniątowie (woj. opolskie), 73 m nad ziemią, stanęło pierwsze gniazdo dla '
+            + 'sokoła wędrownego. Zbudowali je Orange Polska, NetWorks!, TP Teltech i Stowarzyszenie „Sokół”, a pomysłodawcą gniazd '
+            + 'na infrastrukturze telekomunikacyjnej jest Bartosz Gott, prezes Orange Energia i miłośnik ptaków. Sokół wędrowny zniknął z Polski w latach 60. przez '
+            + 'pestycydy (DDT) i od 1990 r. jest przywracany: wypuszczono już ok. 1300 młodych ptaków z hodowli.'],
+          ['2023', 'Gniazd było już sześć: Konstancin-Jeziorna, Rojewo-Liszkowo, Łódź-Nowosolna, Kwidzyn, '
+            + 'Strzelce Ruina i Zielona Góra (tu na kominie w centrum miasta, jeszcze w budowie). Dwa z nich, '
+            + 'w Konstancinie-Jeziornie i Strzelcach Ruinie, zasiedliły pustułki, które można było podglądać przez małe kamery podłączone do internetu. Osobna historia to Rościce: tam rybołowy same zbudowały gniazdo na stacji bazowej '
+            + 'i ok. 2023 r. wychowały w nim pisklęta.'],
+          ['2024', 'W Liszkowie, 65 m nad ziemią, gniazdo po walce z pustułkami zajęła para puszczyków: najwyżej położony '
+            + 'znany lęg tego gatunku w Polsce. Pustułki dostały własną budkę niżej na tej samej wieży. Z sześciu jaj '
+            + 'wykluło się sześć sów, w gnieździe zostały cztery. Liszkowo 1 i 2 to kamera zewnętrzna i wewnętrzna tego gniazda.'],
+          ['2024', 'W Kwidzynie zamieszkały sokoły wędrowne: samica Redzianka i samiec z reintrodukcji, któremu pracownicy '
+            + 'Orange i NetWorks nadali imię Fiber. Wychowały trzy samiczki: Antenę, Simkę i Telkę.'],
+          ['2024', 'W Rościcach, przed sezonem i w porozumieniu z Komitetem Ochrony Orłów, chwiejne gniazdo rybołowów '
+            + 'osadzono na stabilnej platformie i dołożono kamerę. W czerwcu po ich pisklęta, Orange i Mango, '
+            + 'trzeba było wspiąć się na 50 m (pierwszy taki przypadek w Polsce) i zaobrączkowano je na dole. Rodzice to Rostka i Maszcik.'],
+          ['2025', 'W Barlinku, przy Puszczy Barlineckiej, powstała platforma dla rybołowa na wysokości ponad 60 m. '
+            + 'Szybko zajrzał do niej najstarszy znany samiec rybołowa w Polsce: kamera pozwoliła odczytać obrączkę '
+            + 'założoną mu w czerwcu 2002 r. Ptak miał wtedy 24 lata i według ornitologów przeleciał w życiu ok. 230 tys. km.'],
+          ['2025', 'W Kwidzynie Redzianka zaginęła, a nowa para straciła jaja. Parze podłożono sztuczne jaja, a potem pisklę sokoła '
+            + 'z hodowli, które przygarnęła. Pustułki zajmowały gniazda w Strzelcach, Konstancinie, Łodzi i Liszkowie.'],
+          ['2026', 'Z inicjatywy Komitetu Ochrony Orłów ruszyły transmisje z leśnych gniazd bielika (Piotrków) i rybołowa. '
+            + 'Kamery na drzewach zamontowano zimą, gdy ptaków nie było. Zasilają je panele fotowoltaiczne z akumulatorami '
+            + 'ustawione 300–400 m od gniazd, a obraz HD płynie przez LTE/5G Orange.'],
+          ['2026', 'W Konstancinie-Jeziornie, 72 m nad ziemią, para sokołów przyjęła trzy pisklęta wyklute z jaj uratowanych '
+            + 'z gniazda na kominie w Kawęczynie. W maju dostały obrączki i małe nadajniki (trackery) na grzbietach. '
+            + 'Samica w tym czasie zniknęła, więc młode karmił sam ojciec.'],
+        ],
+        aboutTitle: 'O tej stronie',
+        about: [
+          'To nieoficjalna strona, niezwiązana z Orange Polska. Pokazuje naraz obraz z kamer, które Orange udostępnia '
+            + 'na player.syntion.pl. Strumienie są pobierane bezpośrednio z serwerów Orange, a strona niczego nie nagrywa '
+            + 'ani nie przechowuje. Wybór kamer, kolejność, układ i język zapamiętuje tylko Twoja przeglądarka.',
+          // A paragraph can also be a list of parts: plain text, or [text, href] for a link
+          ['Kod strony jest otwarty i leży w ', ['repozytorium na GitHubie', REPO_URL], '. Masz pomysł na nową funkcję, '
+            + 'widzisz błąd albo nie działa któraś kamera? Zgłoś to w ', ['Issues', ISSUES_URL], ' tego repozytorium.'],
+        ],
+        sourcesTitle: 'Źródła (blog Biura Prasowego Orange)',
+      },
+      en: {
+        intro: 'The cameras show nests of birds of prey and owls, mostly on Orange Polska base station towers '
+          + '(mobile network masts), and since 2026 also white-tailed eagle and osprey nests in the forest. Orange does this together with NetWorks! '
+          + 'and nature conservation groups, and the camera feeds reach the internet over the Orange network.',
+        timeline: [
+          ['2012', 'A white-tailed eagle nest stream: the State Forests and the Eagle Conservation Committee (Komitet Ochrony Orłów) '
+            + 'put a camera at the nest, and Orange provided the link, including over 500 m of fibre '
+            + 'through the forest to the nearest forester’s lodge. The pair, Orzeł and Reszka, raised two young, '
+            + 'Szpon and Lotek, watched by up to 2,500 people at once.'],
+          ['2014', 'With PSE (the Polish grid operator) and the State Forests, Orange set up an infrared camera at an osprey '
+            + 'nest on a power pylon in the Lipka forest district. A solar panel and a battery powered it, and the video '
+            + 'went over a CDMA network. Only 30 osprey pairs lived in Poland at the time.'],
+          ['2021', 'The first nest for peregrine falcons went up on a base station tower in Rożniątów (Opole region), '
+            + '73 m above the ground. It was built by Orange Polska, NetWorks!, TP Teltech and the “Sokół” association; '
+            + 'the idea of nests on telecom infrastructure came from Bartosz Gott, head of Orange Energia and a keen birder. Peregrines vanished from Poland '
+            + 'in the 1960s because of pesticides (DDT) and have been reintroduced since 1990, with about 1,300 '
+            + 'captive-bred young birds released so far.'],
+          ['2023', 'There were six nests: Konstancin-Jeziorna, Rojewo-Liszkowo, Łódź-Nowosolna, Kwidzyn, '
+            + 'Strzelce Ruina and Zielona Góra (on a chimney in the city centre, still being built). Common kestrels '
+            + 'took two of them, in Konstancin-Jeziorna and Strzelce Ruina, watched through small internet-connected cameras. Rościce is a story of its own: ospreys built a nest on the base station there by themselves '
+            + 'and raised chicks in it around 2023.'],
+          ['2024', 'In Liszkowo, 65 m up, a pair of tawny owls won the nest in a fight with kestrels: the highest known '
+            + 'tawny owl nest in Poland. The kestrels got their own box lower on the same tower. Six eggs hatched, '
+            + 'four owlets were left in the nest. Liszkowo 1 and 2 are the outside and inside cameras of that nest.'],
+          ['2024', 'Peregrines settled in Kwidzyn: the female Redzianka and a reintroduced male whom Orange and NetWorks '
+            + 'staff named Fiber. They raised three females: Antena, Simka and Telka.'],
+          ['2024', 'In Rościce, before the season and with the Eagle Conservation Committee, the shaky osprey nest was set on '
+            + 'a stable platform and a camera was added. In June the chicks, Orange and Mango, had to be fetched from 50 m up '
+            + '(a first in Poland) and were ringed on the ground. The parents are Rostka and Maszcik.'],
+          ['2025', 'A new osprey platform, more than 60 m high, was built in Barlinek near the Barlinek Forest. '
+            + 'Poland’s oldest known male osprey soon visited it: the camera made it possible to read a ring put on him '
+            + 'in June 2002. He was 24 years old and, according to ornithologists, had flown about 230,000 km in his life.'],
+          ['2025', 'In Kwidzyn Redzianka went missing, and the new pair lost their eggs. The pair got dummy eggs and then '
+            + 'a captive-bred peregrine chick, which they adopted. Kestrels held the nests in Strzelce, '
+            + 'Konstancin, Łódź and Liszkowo.'],
+          ['2026', 'At the initiative of the Eagle Conservation Committee, streams started from forest nests of '
+            + 'a white-tailed eagle (Piotrków) and an osprey. The tree cameras were installed in winter, while the birds '
+            + 'were away. Solar panels with batteries placed 300–400 m from the nests power them, and the HD video '
+            + 'travels over Orange LTE/5G.'],
+          ['2026', 'In Konstancin-Jeziorna, 72 m up, a peregrine pair adopted three chicks hatched from eggs rescued from '
+            + 'a chimney nest in Kawęczyn. In May they got rings and small trackers on their backs. The female '
+            + 'disappeared meanwhile, so the father fed the young on his own.'],
+        ],
+        aboutTitle: 'About this page',
+        about: [
+          'This is an unofficial page, not affiliated with Orange Polska. It shows at once the cameras that Orange '
+            + 'publishes on player.syntion.pl. The streams come straight from Orange servers, and the page records '
+            + 'and stores nothing. Your camera selection, order, layout and language are remembered only by your browser.',
+          ['The source code of this page is open, in a ', ['GitHub repository', REPO_URL], '. Have an idea for a new feature, '
+            + 'found a bug, or a camera does not work? Report it in the repository’s ', ['Issues', ISSUES_URL], '.'],
+        ],
+        sourcesTitle: 'Sources (Orange press office blog, in Polish)',
+      },
+    };
+    const BLOG = 'https://biuroprasowe.orange.pl/blog/';
+    const SOURCES = [
+      ['2012-04-18', 'Oglądaj bieliki', 'ogladaj-bieliki'],
+      ['2012-07-25', 'Bieliki: ostatnia szansa', 'bieliki-ostatnia-szansa'],
+      ['2014-07-29', 'Zajrzyj do gniazda rybołowa', 'zajrzyj-do-gniazda-rybolowa'],
+      ['2021-12-03', 'Pierwsze gniazdo dla ptaków na wieży stacji bazowej', 'gniazdo-dla-ptakow-na-wiezy-stacji-bazowej'],
+      ['2023-07-21', 'Podglądamy pustułki w gniazdach na stacjach bazowych', 'podgladamy-pustulki-w-gniazdach-na-stacjach-bazowych'],
+      ['2024-03-08', 'Puszczyk zadomowił się na stacji bazowej', 'puszczyk-zadomowil-sie-na-stacji-bazowej'],
+      ['2024-03-29', 'Sokół zamieszkał na stacji bazowej', 'sokol-zamieszkal-na-stacji-bazowej'],
+      ['2024-04-19', 'Mamy rzadki gatunek rybołowa na stacji bazowej', 'mamy-rzadki-gatunek-rybolowa-na-stacji-bazowej'],
+      ['2024-05-06', 'Puszczyki w Liszkowie', 'puszczyki-w-liszkowie'],
+      ['2024-05-10', 'Nasze sokoły w Kwidzyniu mają młode', 'nasze-sokoly-w-kwidzyniu-maja-mlode'],
+      ['2024-06-07', 'Nasze sokoły z Kwidzyna zaobrączkowane', 'nasze-sokoly-z-kwidzyna-zaobraczkowane'],
+      ['2024-06-25', 'Młode rybołowy z Rościc zaobrączkowane', 'mlode-rybolowy-z-roscic-zaobraczkowane'],
+      ['2025-03-21', 'Witamy ptaki w gniazdach na stacjach bazowych', 'witamy-ptaki-w-gniazdach-na-stacjach-bazowych'],
+      ['2025-04-15', 'Najstarszy polski rybołów zamieszkał w naszym gnieździe', 'najstarszy-polski-rybolow-zamieszkal-w-naszym-gniezdzie'],
+      ['2025-05-14', 'Udana adopcja pisklaka sokoła wędrownego', 'udana-adopcja-pisklaka-sokola-wedrownego'],
+      ['2026-03-20', 'Zaglądajcie do gniazd bielika i rybołowa', 'zagladajcie-do-gniazd-bielika-i-rybolowa'],
+      ['2026-05-26', 'Obrączki i szybko do gniazda', 'obraczki-i-szybko-do-gniazda'],
+    ].map(([date, title, slug]) => ({ date, title, url: BLOG + slug + '/' }));
+
+    /** Fills the Info dialog body with the texts of the given language. */
+    function renderInfo(container, lang) {
+      const c = INFO[lang];
+      const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', textContent: text });
+      const paragraph = p => el('p', {}, ...(Array.isArray(p) ? p : [p]).map(part => Array.isArray(part) ? link(part[1], part[0]) : part));
+      container.replaceChildren(
+        el('p', { textContent: c.intro }),
+        el('ul', {}, ...c.timeline.map(([year, text]) => el('li', {}, el('span', { className: 'year', textContent: year }), ` ${text}`))),
+        el('h3', { textContent: c.aboutTitle }),
+        ...c.about.map(paragraph),
+        el('h3', { textContent: c.sourcesTitle }),
+        el('ul', {}, ...SOURCES.map(src => el('li', {},
+          el('span', { className: 'src-date', textContent: src.date }), ' ', link(src.url, src.title)))),
+      );
+    }
+
+    // ---- js/app.js ----
+    // Entry point: preferences, the grid of tiles, zoom, visibility, language and the Info dialog.
+
+    const $grid = document.getElementById('grid');
+    const $summary = document.getElementById('summary');
+    const $cols = document.getElementById('cols');
+    const $mode = document.getElementById('mode');
+
+    // Preferences: a corrupted or blocked localStorage must not break the page
+    let prefs = {};
+    try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch { prefs = {}; }
+    const hasOption = (select, v) => [...select.options].some(o => o.value === v);
+    $cols.value = hasOption($cols, prefs.cols) ? prefs.cols : 'auto';
+    $mode.value = hasOption($mode, prefs.mode) ? prefs.mode : 'hls';
+    // Only an explicit choice of language is saved (see browserLang in i18n.js)
+    let userLang = LANGS.includes(prefs.lang) ? prefs.lang : null;
+    setLang(userLang || browserLang());
+    setSel(loadSelection(prefs));
+
+    const savePrefs = () => {
+      try {
+        localStorage.setItem(PREFS_KEY, JSON.stringify({
+          cols: $cols.value, mode: $mode.value, order: sel.order, off: [...sel.off], lang: userLang ?? undefined,
+        }));
+      } catch { /* not saved */ }
+    };
+
+    // ---------------------------------------------------------------------------
+    // A tile exists for every camera, but only the selected ones are in the grid and handled (the tiles array, in grid order)
+    let focused = null;   // the zoomed tile (set before the tiles are created: relabel() reads it)
+    Object.assign(tileHooks, {
+      iframeMode: () => $mode.value === 'iframe',
+      isFocused: tile => focused === tile,
+      toggleFocus: tile => toggleFocus(tile),
+      onStateChange: () => updateSummary(),
+    });
+    const tileById = new Map(CAMERAS.map(c => [c.id, new CameraTile(c)]));
+    let tiles = [];
+
+    let lastSummary = '';
+    function updateSummary() {
+      const live = tiles.filter(t => t.el.dataset.state === 'live').length;
+      const iframes = tiles.filter(t => t.el.dataset.state === 'unknown').length;
+      const text = tr('summary', live, tiles.length) + (iframes ? tr('summaryIframe', iframes) : '');
+      if (text !== lastSummary) $summary.textContent = lastSummary = text; // aria-live: announce changes only
+    }
+
+    const onScreen = t => {
+      const r = t.el.getBoundingClientRect();
+      return r.bottom > -200 && r.top < innerHeight + 200 && r.height > 0;
+    };
+    const shouldBeVisible = t => !document.hidden && (focused ? t === focused : onScreen(t));
+
+    function startAll() {
+      tiles.forEach(t => { t.stop(); t.visible = shouldBeVisible(t); t.retryMs = RETRY_MIN_MS; });
+      tiles.forEach(t => {
+        if (t.visible) queueStart(t);
+        else t.start(); // "paused" state right away; starts once the tile comes on screen
+      });
+    }
+
+    // restore = false: called from the camera dialog, where the page behind is inert, so don't scroll it or move focus
+    function toggleFocus(tile, restore = true) {
+      const prev = focused;
+      if (prev) { prev.el.classList.remove('focused'); prev.focusBtn.setAttribute('aria-pressed', 'false'); }
+      focused = prev === tile ? null : tile;
+      document.body.classList.toggle('focus', !!focused);
+      if (focused) {
+        focused.el.classList.add('focused');
+        focused.focusBtn.setAttribute('aria-pressed', 'true');
+        focused.relabel();
+        if (restore) focused.focusBtn.focus({ preventScroll: true });
+      }
+      if (prev && !focused) {
+        prev.relabel();
+        if (restore) {
+          prev.el.scrollIntoView({ block: 'nearest' });
+          prev.focusBtn.focus({ preventScroll: true });
+        }
+      }
+      // Intentional: leaving zoom starts every tile, including the ones off screen
+      tiles.forEach(t => t.setVisible(!focused || t === focused));
+    }
+    const $infoDlg = document.getElementById('infoDialog');
+    // Escape with a dialog open closes only the dialog, not zoom
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && focused && !$dlg.open && !$infoDlg.open) toggleFocus(focused);
+    });
+
+    // Only download what is visible
+    const io = new IntersectionObserver(entries => {
+      if (focused) return;
+      entries.forEach(en => {
+        const t = tiles.find(x => x.el === en.target);
+        if (!t) return; // tile was just disabled in the camera dialog
+        t.setVisible(en.isIntersecting && !document.hidden);
+      });
+    }, { rootMargin: '200px' });
+    document.addEventListener('visibilitychange', () => tiles.forEach(tile => {
+      tile.setVisible(shouldBeVisible(tile));
+      if (tile.el.dataset.state === 'idle') tile.setState('idle', idleMsg); // e.g. "background tab" → "off screen"
+    }));
+
+    // ---------------------------------------------------------------------------
+    // Camera selection and order (the dialog itself is in camera-dialog.js)
+    const $empty = document.getElementById('empty');
+    const $camCount = document.getElementById('camCount');
+
+    /** Syncs the grid with sel: stops disabled cameras, adds new ones, only moves the rest. */
+    function applySelection() {
+      const next = sel.order.filter(id => !sel.off.has(id)).map(id => tileById.get(id));
+      const nextSet = new Set(next), prevSet = new Set(tiles);
+      if (focused && !nextSet.has(focused)) toggleFocus(focused, false);
+      for (const t of tiles) {
+        if (nextSet.has(t)) continue;
+        io.unobserve(t.el);
+        t.stop();
+        t.visible = false;
+        t.el.remove();
+      }
+      tiles = next;
+      // moveBefore() (Chrome 133+) moves an element without resetting it, so iframes don't reload; insertBefore() otherwise
+      next.forEach((t, i) => {
+        const ref = $grid.children[i] || null;
+        if (ref === t.el) return;
+        if (t.el.parentNode === $grid && $grid.moveBefore) $grid.moveBefore(t.el, ref);
+        else $grid.insertBefore(t.el, ref);
+      });
+      for (const t of next) {
+        if (prevSet.has(t)) continue;
+        t.retryMs = RETRY_MIN_MS;
+        t.setState('idle', idleMsg);
+        io.observe(t.el); // the observer starts the tile once it is on screen
+      }
+      $empty.hidden = next.length > 0;
+      updateCounts();
+      updateSummary();
+      savePrefs();
+    }
+    dialogHooks.applySelection = applySelection;
+
+    function updateCounts() {
+      $camsBtn.textContent = tr('camsBtn', tiles.length, camById.size);
+      $camCount.textContent = tr('camCount', tiles.length, camById.size);
+    }
+
+    // ---------------------------------------------------------------------------
+    // Info dialog (texts in info.js)
+    const $infoBtn = document.getElementById('infoBtn');
+    const $infoBody = document.getElementById('infoBody');
+    $infoBtn.addEventListener('click', () => {
+      renderInfo($infoBody, lang);
+      $infoDlg.showModal();
+      $infoBody.scrollTop = 0;
+    });
+    $infoDlg.addEventListener('close', () => $infoBtn.focus());
+    closeOnBackdrop($infoDlg);
+
+    // ---------------------------------------------------------------------------
+    // Language
+    const $langBtn = document.getElementById('langBtn');
+    function applyLang() {
+      document.documentElement.lang = lang;
+      document.title = tr('docTitle');
+      document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = tr(n.dataset.i18n); });
+      document.querySelectorAll('[data-i18n-title]').forEach(n => { n.title = tr(n.dataset.i18nTitle); });
+      // The button offers the other language, so its text and title are in that language
+      const other = lang === 'pl' ? 'en' : 'pl';
+      $langBtn.textContent = other.toUpperCase();
+      $langBtn.lang = other;
+      $langBtn.title = I18N[other].langSwitch;
+      for (const tile of tileById.values()) tile.relabel();
+      updateCounts();
+      lastSummary = '';
+      updateSummary();
+      if ($dlg.open) renderCamList();
+      if ($infoDlg.open) renderInfo($infoBody, lang);
+    }
+    $langBtn.addEventListener('click', () => {
+      userLang = lang === 'pl' ? 'en' : 'pl';
+      setLang(userLang);
+      applyLang();
+      savePrefs();
+    });
+
+    // ---------------------------------------------------------------------------
+    $cols.addEventListener('change', () => { $grid.dataset.cols = $cols.value; savePrefs(); });
+    $mode.addEventListener('change', () => { savePrefs(); startAll(); });
+    document.getElementById('reload').addEventListener('click', startAll);
+
+    $grid.dataset.cols = $cols.value;
+    applyLang();
+    applySelection();
+    startAll();
+  </script>
+</body>
+</html>
