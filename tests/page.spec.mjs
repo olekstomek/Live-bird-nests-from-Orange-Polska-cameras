@@ -281,6 +281,48 @@ for (const [version, url] of Object.entries(PAGES)) {
       await expect(first).toHaveAttribute('data-state', 'error');
     });
 
+    test('a decoder error during "Pause" does not start the stream again', async ({ page }) => {
+      // Keep the hls.js instances the page creates, to raise the error from inside
+      await page.addInitScript(() => {
+        window.players = [];
+        let lib;
+        Object.defineProperty(window, 'Hls', { configurable: true, get: () => lib, set: v => {
+          lib = new Proxy(v, { construct(target, args) { const h = new target(...args); window.players.push(h); return h; } });
+        } });
+      });
+      await mockLiveStreams(page);
+      let requests = 0;
+      page.on('request', r => { if (r.url().includes('.cache.orange.pl/')) requests++; });
+      await page.goto(url);
+      const first = tiles(page).first(), btn = page.locator('#playBtn');
+      await expect(first).toHaveAttribute('data-state', 'live');
+      await btn.click();
+      await page.waitForTimeout(500);   // requests already on their way
+      const before = requests;
+      await first.locator('video').evaluate(v => {
+        const h = window.players.find(p => p.media === v);
+        h.trigger(window.Hls.Events.ERROR, { type: 'mediaError', details: 'bufferAppendError', fatal: true, error: new Error('test') });
+      });
+      await page.waitForTimeout(2000);
+      await expect(first).toHaveAttribute('data-state', 'idle');
+      await expect(first.locator('.msg')).toHaveText('Paused');
+      expect(await page.evaluate(() => [...document.querySelectorAll('#grid video')].every(v => v.paused))).toBe(true);
+      expect(requests).toBe(before);
+      await btn.click();
+      await expect(first).toHaveAttribute('data-state', 'live');
+    });
+
+    test('the "Play" triangle is visible in high contrast mode', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await mockStreams(page);
+      await page.goto(url);
+      await page.locator('#playBtn').click();
+      const [icon, button] = await page.locator('#playBtn').evaluate(b =>
+        [getComputedStyle(b, '::before').backgroundColor, getComputedStyle(b).backgroundColor]);
+      expect(icon).not.toBe(button);
+      expect(icon).not.toBe('rgba(0, 0, 0, 0)');
+    });
+
     test('"Pause" removes the iframe players, "Play" loads them again', async ({ page }) => {
       await mockStreams(page);
       await page.goto(url);

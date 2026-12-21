@@ -210,6 +210,8 @@ export class CameraTile {
       });
       hls.on(Hls.Events.ERROR, (_e, data) => {
         if (!data.fatal) return;
+        // Paused: recoverMediaError() would download and play again behind the "paused" message. "Play" starts afresh.
+        if (!this.visible) return later(() => { this.stop(); this.setState('idle', idleMsg); });
         // Decoder/buffer error: hls.js recommends trying recoverMediaError() first (once per instance)
         if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !this.mediaRecovered) {
           this.mediaRecovered = true;
@@ -351,8 +353,8 @@ export class CameraTile {
 
     if (visible) {
       if (this.hls && this.manifestReady) {
-        // startLoad() continues from the old position for as long as the playlist still has it (~30 s and more), so after
-        // a pause we would play the past. The live edge is known only after the playlist is reloaded (LEVEL_UPDATED).
+        // After a pause the video still has a few seconds of old picture buffered (maxBufferLength) and would play the past
+        // first. The live edge is known only after the playlist is reloaded (LEVEL_UPDATED), so we jump to it there.
         this.catchUp = true;
         this.hls.startLoad(-1);
         this.setState('loading', () => tr('resuming'));
