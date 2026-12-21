@@ -1,0 +1,4 @@
+# Generated files and the generator compare text byte for byte: keep LF everywhere
+* text=auto eol=lf
+*.jpg binary
+*.png binary

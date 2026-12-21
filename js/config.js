@@ -39,9 +39,13 @@ export const HLS_CONFIG = {
   backBufferLength: 0,
   liveSyncDurationCount: 3,
 };
-export const RETRY_MIN_MS = 10_000, RETRY_MAX_MS = 120_000, START_STAGGER_MS = 250;
+export const RETRY_MIN_MS = 10_000;
+export const RETRY_MAX_MS = 120_000;
+export const RETRY_JITTER = 0.2;              // retry delay ±20%
+export const START_STAGGER_MS = 250;
 export const STALL_MIN_MS = 30_000;            // watchdog: this long without progress = stream is stuck (at least 3 × segment duration)
 export const ENDED_CHECK_MS = 10 * 60_000;     // an ended stream is rechecked rarely, with a plain fetch of the playlist
+export const SUMMARY_ANNOUNCE_MS = 2000;       // the summary is announced to screen readers after this much quiet
 export const PREFS_KEY = 'multiCamPrefs';
 
 // Project repository: shown in the Info dialog (ideas and bug reports go to Issues)
