@@ -6,6 +6,7 @@ import { camById, sel, setSel, loadSelection } from './selection.js';
 import { $dlg, $camsBtn, dialogHooks, renderCamList } from './camera-dialog.js';
 import { renderInfo } from './info.js';
 import { closeOnBackdrop } from './dom.js';
+import { setScreenAwake } from './wake-lock.js';
 
 const $grid = document.getElementById('grid');
 const $summary = document.getElementById('summary');
@@ -58,6 +59,8 @@ let lastSummary = '', summaryTimer = null;
 function updateSummary() {
   const live = tiles.filter(t => t.el.dataset.state === 'live').length;
   const iframes = tiles.filter(t => t.el.dataset.state === 'unknown').length;
+  // Keep the screen on while anything plays (an iframe player counts: we can't see inside it)
+  setScreenAwake(live + iframes > 0);
   const text = tr('summary', live, tiles.length) + (iframes ? tr('summaryIframe', iframes) : '');
   if (text === lastSummary) return;
   $summary.textContent = lastSummary = text;
