@@ -4,6 +4,8 @@
 
 An unofficial page that shows all the bird nest cameras published by Orange Polska on [player.syntion.pl](https://player.syntion.pl/) at once. The page is available in Polish and English.
 
+**▶ Open the page: [olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/)** (single-file version: [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/))
+
 ## Features
 
 - A grid of cameras, played straight from HLS (`.m3u8`) with [hls.js](https://github.com/video-dev/hls.js), or in iframe mode through the player.syntion.pl pages.
@@ -45,7 +47,7 @@ The single-file version, `single-file/index.html`, also works when opened direct
 
 ## GitHub Pages
 
-The page is static, so in the repository settings choose **Settings → Pages → Build and deployment → Deploy from a branch**, branch `main`, folder `/ (root)`. The `.nojekyll` file turns off Jekyll processing. The page will be at `https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/`, and the single-file version at `/single-file/`.
+The page is static, so in the repository settings choose **Settings → Pages → Build and deployment → Deploy from a branch**, branch `main`, folder `/ (root)`. The `.nojekyll` file turns off Jekyll processing. The page is published at [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/), and the single-file version at [/single-file/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/).
 
 ## Keeping the single-file version in sync
 
@@ -85,6 +87,8 @@ This page is not affiliated with Orange Polska. The streams come straight from O
 
 Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazdach ptaków udostępnianych przez Orange Polska na [player.syntion.pl](https://player.syntion.pl/). Strona jest po polsku i po angielsku.
 
+**▶ Otwórz stronę: [olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/)** (wersja jednoplikowa: [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/))
+
 ## Co potrafi
 
 - Siatka z kamerami, odtwarzanymi bezpośrednio z HLS (`.m3u8`) przez [hls.js](https://github.com/video-dev/hls.js) albo w trybie iframe przez strony player.syntion.pl.
@@ -111,7 +115,7 @@ Wersja jednoplikowa `single-file/index.html` działa także po zwykłym otwarciu
 
 ## GitHub Pages
 
-Strona jest statyczna, więc wystarczy w ustawieniach repozytorium: **Settings → Pages → Build and deployment → Deploy from a branch**, gałąź `main`, folder `/ (root)`. Plik `.nojekyll` wyłącza przetwarzanie przez Jekyll. Strona będzie pod `https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/`, a wersja jednoplikowa pod `/single-file/`.
+Strona jest statyczna, więc wystarczy w ustawieniach repozytorium: **Settings → Pages → Build and deployment → Deploy from a branch**, gałąź `main`, folder `/ (root)`. Plik `.nojekyll` wyłącza przetwarzanie przez Jekyll. Strona jest opublikowana pod [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/), a wersja jednoplikowa pod [/single-file/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/).
 
 ## Wersja jednoplikowa i jak trzymać ją w zgodzie
 
