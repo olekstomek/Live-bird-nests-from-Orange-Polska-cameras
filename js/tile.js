@@ -1,7 +1,7 @@
 // One tile = one camera: the player (hls.js, native HLS or iframe), its state, timers and retries.
 // Also the start queue that spreads stream starts over time.
 import { STREAM_BASE, PAGE_BASE, HLS_CONFIG, RETRY_MIN_MS, RETRY_MAX_MS, RETRY_JITTER, START_STAGGER_MS,
-  STALL_MIN_MS, ENDED_CHECK_MS } from './config.js';
+  STALL_MIN_MS, ENDED_CHECK_MS, BG_VOLUME, LIVE_CATCH_UP_S } from './config.js';
 import { tr, camName } from './i18n.js';
 
 // hls.js is loaded as a classic <script> (with SRI) before the modules, so it is a global here
@@ -11,18 +11,31 @@ const hlsSupported = hlsLoaded && Hls.isSupported();
 const nativeHls = document.createElement('video').canPlayType('application/vnd.apple.mpegurl') !== '';
 
 /**
+ * Can "Background tab: keep playing" unmute the videos at an inaudible volume?
+ * - iOS / iPadOS: video.volume cannot be set from JS (it stays 1), so unmuting would play the sound at full volume.
+ * - Phones and tablets: an unmuted video takes the audio focus and pauses music in other apps.
+ * There the videos stay muted, and the browser may pause them in a background tab.
+ */
+const volumeSettable = (() => { const v = document.createElement('video'); v.volume = 0.5; return v.volume === 0.5; })();
+const mobile = navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent);
+export const bgUnmuteSupported = volumeSettable && !mobile;
+
+/**
  * Links from the tiles back to the page; app.js fills them in.
  * Keeps this module free of the grid, zoom and settings code.
  */
 export const tileHooks = {
   iframeMode: () => false,        // "iframe" picked in the Mode select
+  playInBackground: () => false,  // "keep playing" picked in the Background tab select
+  canUnmute: () => false,         // the user has interacted with the page, so unmuted playback is allowed
   isFocused: _tile => false,      // the tile is the zoomed one
   toggleFocus: _tile => {},
   onStateChange: () => {},        // e.g. refresh the "live: x / y" summary
 };
 
 // Tile messages are passed as functions, so a language switch can render them again
-export const idleMsg = () => tr(document.hidden ? 'idleBg' : 'idleOff');
+export const idleMsg = () => tr(document.hidden && !tileHooks.playInBackground() ? 'idleBg' : 'idleOff');
+const pausedMsg = () => tr('pausedByBrowser');
 const clock = at => new Date(at).toLocaleTimeString(tr('locale'), { hour: '2-digit', minute: '2-digit' });
 
 // Start queue: one start every START_STAGGER_MS so 19 streams don't open at the same moment.
@@ -143,12 +156,20 @@ export class CameraTile {
     const live = () => gen === this.gen;
     const v = document.createElement('video');
     Object.assign(v, { muted: true, autoplay: true, playsInline: true, controls: false });
+    this.applyBgAudio(v);
     v.setAttribute('aria-label', tr('liveView', camName(this.cam)));
     v.addEventListener('playing', () => {
       if (!live()) return;
       this.disarmStall();
       this.retryMs = RETRY_MIN_MS;
       this.setState('live');
+    });
+    // Paused by the browser, not by us (setVisible() clears this.visible before it pauses, stop() bumps gen):
+    // e.g. Chrome pauses a muted video in a background tab. Back in the tab, onTabVisible() plays it again.
+    v.addEventListener('pause', () => {
+      if (!live() || !this.visible || v.ended) return;
+      this.disarmStall();
+      this.setState('idle', pausedMsg);
     });
     v.addEventListener('waiting', () => {
       if (!live() || !this.visible) return;
@@ -266,9 +287,40 @@ export class CameraTile {
     }
   }
 
+  /**
+   * "Background tab: keep playing". Chrome pauses a muted video as soon as the tab is hidden, and pauses a live
+   * (MSE) stream again right after play() (checked on Chrome 158). An unmuted video at a volume nobody can hear
+   * keeps playing. Unmuting needs a click or key press on the page first (autoplay policy), so until then the
+   * video stays muted and the browser may pause it in the background. Never on iOS and mobile (bgUnmuteSupported).
+   */
+  applyBgAudio(v = this.media) {
+    if (v?.tagName !== 'VIDEO') return;
+    const on = bgUnmuteSupported && tileHooks.playInBackground() && tileHooks.canUnmute();
+    v.volume = on ? BG_VOLUME : 1;
+    v.muted = !on;
+  }
+
+  /**
+   * Back from a background tab: jump to the live edge if we fell behind (hls.js only), and play again if the
+   * browser paused us (also native HLS).
+   */
+  onTabVisible() {
+    const v = this.media;
+    if (!this.visible || v?.tagName !== 'VIDEO') return;
+    if (this.hls) {
+      if (!this.manifestReady) return;
+      const edge = this.hls.liveSyncPosition;
+      if (Number.isFinite(edge) && edge - v.currentTime > LIVE_CATCH_UP_S) v.currentTime = edge;
+    }
+    if (v.paused) v.play().catch(() => {});
+  }
+
+  /** The idle text depends on document.hidden: render it again after a tab switch (not "paused by the browser"). */
+  refreshIdleMsg() { if (this.el.dataset.state === 'idle' && this.msgFn === idleMsg) this.setState('idle', idleMsg); }
+
   isBusy() { return !!(this.media || this.queued || this.retryTimer || this.endedTimer); }
 
-  /** Tile off screen or tab in background: stop downloading and decoding. */
+  /** Tile off screen, or tab in background with "Background tab: pause": stop downloading and decoding. */
   setVisible(visible) {
     if (this.visible === visible) return;
     this.visible = visible;

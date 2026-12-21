@@ -6,16 +6,19 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 
 **▶ Open the page: [olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/)** (single-file version: [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/))
 
-![The page with the camera grid and the “Cameras” dialog open](docs/screenshot.jpg)
+![The page with the grid of live cameras](docs/screenshot-en.jpg)
 
 ## Features
 
 - A grid of cameras, played straight from HLS (`.m3u8`) with [hls.js](https://github.com/video-dev/hls.js), or in iframe mode through the player.syntion.pl pages.
 - A "Cameras" dialog: pick cameras and set their order (arrow buttons or mouse drag and drop).
 - Zoom into a single camera, choose the number of columns.
-- Streams that are off screen or in a background tab are paused, ended streams are checked rarely, and errors are retried with a growing delay.
+- Streams that are off screen are paused, ended streams are checked rarely, and errors are retried with a growing delay.
+- *Background tab*: by default the streams pause when the tab is in the background or the window is minimised; *keep playing* leaves them on (Chrome needs one click on the page first, see the tooltip). On phones and tablets (iPad too) the streams stay muted, so the browser may still pause them.
 - An "Info" dialog with the story of the cameras and its sources (the Orange press office blog).
 - Settings are stored only in the browser (`localStorage`, key `multiCamPrefs`).
+
+![The “Cameras” dialog: which cameras are shown and in what order](docs/cameras-dialog-en.jpg)
 
 ## Structure
 
@@ -105,16 +108,19 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 
 **▶ Otwórz stronę: [olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/)** (wersja jednoplikowa: [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/))
 
-![Strona z siatką kamer i otwartym oknem „Kamery”](docs/screenshot.jpg)
+![Strona z siatką kamer na żywo](docs/screenshot-pl.jpg)
 
 ## Co potrafi
 
 - Siatka z kamerami, odtwarzanymi bezpośrednio z HLS (`.m3u8`) przez [hls.js](https://github.com/video-dev/hls.js) albo w trybie iframe przez strony player.syntion.pl.
 - Okno „Kamery”: wybór kamer i ich kolejność (strzałki albo przeciąganie myszą).
 - Powiększenie jednej kamery, wybór liczby kolumn.
-- Strumienie spoza ekranu i w karcie w tle są wstrzymywane, zakończone transmisje są sprawdzane rzadko, a błędy ponawiane z rosnącym odstępem.
+- Strumienie spoza ekranu są wstrzymywane, zakończone transmisje są sprawdzane rzadko, a błędy ponawiane z rosnącym odstępem.
+- *W tle karty*: domyślnie strumienie stają, gdy karta jest w tle albo okno jest zminimalizowane; *graj dalej* zostawia je włączone (Chrome potrzebuje najpierw jednego kliknięcia na stronie, patrz podpowiedź). Na telefonach i tabletach (także iPad) strumienie zostają wyciszone, więc przeglądarka może je i tak wstrzymać.
 - Okno „Info” z historią kamer i źródłami (blog Biura Prasowego Orange).
 - Ustawienia zapisuje tylko przeglądarka (`localStorage`, klucz `multiCamPrefs`).
+
+![Okno „Kamery”: które kamery są widoczne i w jakiej kolejności](docs/cameras-dialog-pl.jpg)
 
 ## Struktura
 

@@ -3,6 +3,7 @@
 //
 // The Orange CDN and player.syntion.pl are mocked: the tests don't depend on which cameras are on air today.
 // Only hls.js itself is loaded from jsDelivr, exactly as the page does it (with its SRI hash).
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { CAMERAS } from '../js/config.js';
 
@@ -37,6 +38,29 @@ async function mockStreams(page, status = {}) {
     status: 200, contentType: 'text/html', body: '<!DOCTYPE html><title>player stub</title><p>player</p>',
   }));
 }
+
+/** Live stream mock: a playlist without ENDLIST whose segments are one tiny real H.264/AAC segment. */
+const SEGMENT = readFileSync(new URL('./fixtures/segment.ts', import.meta.url));
+const livePlaylist = n => '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:0\n'
+  + Array.from({ length: n }, (_, i) => `#EXTINF:2.0,\nseg${i}.ts\n`).join('');
+async function mockLiveStreams(page, segments = 5) {
+  const playlist = livePlaylist(segments);
+  await page.route(/^https:\/\/[^/]+\.cache\.orange\.pl\//, route => {
+    const isTs = route.request().url().endsWith('.ts');
+    return route.fulfill({
+      status: 200,
+      headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': isTs ? 'video/mp2t' : 'application/vnd.apple.mpegurl' },
+      body: isTs ? SEGMENT : playlist,
+    });
+  });
+}
+
+/** Pretends the tab went to the background (or came back), as far as the page can tell. */
+const setTabHidden = (page, hidden) => page.evaluate(h => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, hidden);
 
 const tiles = page => page.locator('#grid > .tile');
 
@@ -150,6 +174,112 @@ for (const [version, url] of Object.entries(PAGES)) {
       await expect(tiles(page).nth(withoutPage).locator('iframe')).toHaveCount(0);
       await expect(page.locator('#summary')).toContainText('in iframe');
       expect(problems).toEqual([]);
+    });
+
+    test('a background tab pauses the streams by default', async ({ page }) => {
+      await mockLiveStreams(page);
+      await page.goto(url);
+      const first = tiles(page).first();
+      await expect(first).toHaveAttribute('data-state', 'live');
+      await expect(page.locator('#bg')).toHaveValue('pause');
+      await setTabHidden(page, true);
+      await expect(first).toHaveAttribute('data-state', 'idle');
+      await expect(first.locator('.msg')).toHaveText('Paused (tab in background)');
+      await setTabHidden(page, false);
+      await expect(first).not.toHaveAttribute('data-state', 'idle');
+    });
+
+    test('"keep playing" leaves the streams on in a background tab, unmuted but inaudible', async ({ page }) => {
+      const problems = await watchProblems(page);
+      await mockLiveStreams(page);
+      await page.goto(url);
+      const first = tiles(page).first(), video = first.locator('video');
+      await expect(first).toHaveAttribute('data-state', 'live');
+      // Picking the option is the click that allows unmuting (Chrome pauses muted videos in a background tab)
+      await page.locator('#bg').selectOption('play');
+      await expect.poll(() => video.evaluate(v => [v.muted, v.volume])).toEqual([false, 0.0001]);
+      await setTabHidden(page, true);
+      await page.waitForTimeout(500);
+      await expect(first).toHaveAttribute('data-state', 'live');
+      expect(await video.evaluate(v => v.paused)).toBe(false);
+
+      // Remembered; after a reload the video stays muted until the first click on the page
+      await setTabHidden(page, false);
+      await page.reload();
+      await expect(page.locator('#bg')).toHaveValue('play');
+      await expect(first).toHaveAttribute('data-state', 'live');
+      expect(await video.evaluate(v => v.muted)).toBe(true);
+      await page.locator('h1').click();
+      await expect.poll(() => video.evaluate(v => v.muted)).toBe(false);
+      // Back to "pause": muted again
+      await page.locator('#bg').selectOption('pause');
+      expect(await video.evaluate(v => [v.muted, v.volume])).toEqual([true, 1]);
+      expect(problems).toEqual([]);
+    });
+
+    test('"keep playing" never unmutes where the volume cannot be set (iOS) or on mobile', async ({ page }) => {
+      await page.addInitScript(() => {
+        // iOS: the volume setter is ignored and the volume stays 1
+        Object.defineProperty(HTMLMediaElement.prototype, 'volume', { configurable: true, get: () => 1, set: () => {} });
+      });
+      await mockLiveStreams(page);
+      await page.goto(url);
+      const first = tiles(page).first(), video = first.locator('video');
+      await expect(first).toHaveAttribute('data-state', 'live');
+      await page.locator('#bg').selectOption('play');
+      await page.locator('h1').click();
+      expect(await video.evaluate(v => v.muted)).toBe(true);
+
+      // A phone or tablet with a working volume setter: still muted (audio focus)
+      const mobile = await page.context().newPage();
+      await mobile.addInitScript(() => {
+        Object.defineProperty(Navigator.prototype, 'userAgentData', { configurable: true, get: () => ({ mobile: true }) });
+      });
+      await mockLiveStreams(mobile);
+      await mobile.goto(url);  // "play" is remembered in localStorage
+      const mFirst = tiles(mobile).first();
+      await expect(mobile.locator('#bg')).toHaveValue('play');
+      await expect(mFirst).toHaveAttribute('data-state', 'live');
+      await mobile.locator('h1').click();
+      expect(await mFirst.locator('video').evaluate(v => [v.muted, v.volume])).toEqual([true, 1]);
+    });
+
+    test('a video paused by the browser says so and plays again back in the tab', async ({ page }) => {
+      await mockLiveStreams(page);
+      await page.goto(url);
+      await page.locator('#bg').selectOption('play');
+      const first = tiles(page).first(), video = first.locator('video');
+      await expect(first).toHaveAttribute('data-state', 'live');
+      await setTabHidden(page, true);
+      await video.evaluate(v => v.pause());   // what Chrome does to a muted video in a background tab
+      await expect(first).toHaveAttribute('data-state', 'idle');
+      await expect(first.locator('.msg')).toHaveText('Paused by the browser');
+      await setTabHidden(page, false);
+      await expect(first).toHaveAttribute('data-state', 'live');
+      expect(await video.evaluate(v => v.paused)).toBe(false);
+    });
+
+    test('back in the tab, a stream far behind the live edge jumps to it', async ({ page }) => {
+      await mockLiveStreams(page, 30);   // 60 s live window
+      await page.goto(url);
+      await page.locator('#bg').selectOption('play');
+      const first = tiles(page).first(), video = first.locator('video');
+      await expect(first).toHaveAttribute('data-state', 'live');
+      expect(await video.evaluate(v => v.currentTime)).toBeGreaterThan(40);
+      await setTabHidden(page, true);
+      // The mock repeats one segment, so a real seek back can't be buffered: pretend the video is at 2 s instead
+      // and see what the page does synchronously, in the visibilitychange handler (before hls.js can act)
+      const seeks = await video.evaluate(v => {
+        const seeks = [];
+        Object.defineProperty(v, 'currentTime', { configurable: true, get: () => 2, set: t => seeks.push(t) });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete v.currentTime;
+        return seeks;
+      });
+      expect(seeks).toHaveLength(1);
+      expect(seeks[0]).toBeGreaterThan(40);
     });
   });
 }
