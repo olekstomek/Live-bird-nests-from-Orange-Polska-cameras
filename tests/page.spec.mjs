@@ -196,6 +196,144 @@ for (const [version, url] of Object.entries(PAGES)) {
       expect(problems).toEqual([]);
     });
 
+    test('"Pause" stops every stream and its downloads, "Play" resumes the same players', async ({ page }) => {
+      const problems = await watchProblems(page);
+      await stubWakeLock(page);
+      await mockLiveStreams(page);
+      let requests = 0;
+      page.on('request', r => { if (r.url().includes('.cache.orange.pl/')) requests++; });
+      await page.goto(url);
+      const first = tiles(page).first(), video = first.locator('video'), btn = page.locator('#playBtn');
+      const live = page.locator('#grid > .tile[data-state="live"]');
+      const idle = page.locator('#grid > .tile[data-state="idle"]');
+      await expect(first).toHaveAttribute('data-state', 'live');
+      await expect(btn).toHaveText('Pause');
+      await video.evaluate(v => { window.firstVideo = v; });
+
+      const box = await btn.boundingBox();
+      await btn.click();   // some tiles are still waiting in the start queue: they must not start either
+      await expect(btn).toHaveText('Play');
+      await expect(idle).toHaveCount(CAMERAS.length);
+      expect((await btn.boundingBox()).width).toBe(box.width);   // the header doesn't re-wrap
+      // Also the tiles off screen say "Paused", not "Paused (off screen)"
+      await expect(idle.locator('.msg')).toHaveText(CAMERAS.map(() => 'Paused'));
+      expect(await video.evaluate(v => v.paused)).toBe(true);
+      await page.waitForTimeout(500);   // requests already on their way
+      const before = requests;
+
+      // Nothing but the button starts them: scrolling, zoom in and out, a tab switch
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      await page.evaluate(() => scrollTo(0, 0));
+      await first.locator('.bar button').click();
+      await page.keyboard.press('Escape');
+      await setTabHidden(page, true);
+      await setTabHidden(page, false);
+      await page.waitForTimeout(3000);
+      await expect(idle).toHaveCount(CAMERAS.length);
+      expect(requests).toBe(before);
+      expect(await video.evaluate(v => v.paused)).toBe(true);
+
+      await btn.click();
+      await expect(btn).toHaveText('Pause');
+      await expect(first).toHaveAttribute('data-state', 'live');
+      await expect.poll(() => live.count()).toBeGreaterThan(1);
+      expect(await video.evaluate(v => v === window.firstVideo && !v.paused)).toBe(true);
+      expect(problems).toEqual([]);
+    });
+
+    test('"Play" jumps to the live edge instead of playing the past', async ({ page }) => {
+      let segments = 5;   // grows during the pause, like a live playlist
+      await page.route(/^https:\/\/[^/]+\.cache\.orange\.pl\//, route => {
+        const isTs = route.request().url().endsWith('.ts');
+        return route.fulfill({
+          status: 200,
+          headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': isTs ? 'video/mp2t' : 'application/vnd.apple.mpegurl' },
+          body: isTs ? SEGMENT : livePlaylist(segments),
+        });
+      });
+      await page.goto(url);
+      const first = tiles(page).first(), btn = page.locator('#playBtn');
+      await expect(first).toHaveAttribute('data-state', 'live');
+      await btn.click();
+      segments = 30;
+      // The mock repeats one segment, so a real seek can't be buffered: only record where the page wants to go
+      await first.locator('video').evaluate(v => {
+        window.seeks = [];
+        Object.defineProperty(v, 'currentTime', { configurable: true, get: () => 5, set: t => window.seeks.push(t) });
+      });
+      await btn.click();
+      await expect.poll(() => page.evaluate(() => Math.max(0, ...window.seeks))).toBeGreaterThan(40);
+    });
+
+    test('"Pause" cancels retries, "Reload all" plays again', async ({ page }) => {
+      await mockStreams(page, { [CAMERAS[0].id]: 404 });
+      await page.goto(url);
+      const first = tiles(page).first(), btn = page.locator('#playBtn');
+      await expect(first).toHaveAttribute('data-state', 'error');
+      await btn.click();
+      await expect(first).toHaveAttribute('data-state', 'idle');
+      await btn.click();   // tried again at once, not after the 10 s delay
+      await expect(first).toHaveAttribute('data-state', 'error', { timeout: 5000 });
+      await btn.click();
+      await expect(btn).toHaveText('Play');
+      await page.locator('#reload').click();
+      await expect(btn).toHaveText('Pause');
+      await expect(first).toHaveAttribute('data-state', 'error');
+    });
+
+    test('a decoder error during "Pause" does not start the stream again', async ({ page }) => {
+      // Keep the hls.js instances the page creates, to raise the error from inside
+      await page.addInitScript(() => {
+        window.players = [];
+        let lib;
+        Object.defineProperty(window, 'Hls', { configurable: true, get: () => lib, set: v => {
+          lib = new Proxy(v, { construct(target, args) { const h = new target(...args); window.players.push(h); return h; } });
+        } });
+      });
+      await mockLiveStreams(page);
+      let requests = 0;
+      page.on('request', r => { if (r.url().includes('.cache.orange.pl/')) requests++; });
+      await page.goto(url);
+      const first = tiles(page).first(), btn = page.locator('#playBtn');
+      await expect(first).toHaveAttribute('data-state', 'live');
+      await btn.click();
+      await page.waitForTimeout(500);   // requests already on their way
+      const before = requests;
+      await first.locator('video').evaluate(v => {
+        const h = window.players.find(p => p.media === v);
+        h.trigger(window.Hls.Events.ERROR, { type: 'mediaError', details: 'bufferAppendError', fatal: true, error: new Error('test') });
+      });
+      await page.waitForTimeout(2000);
+      await expect(first).toHaveAttribute('data-state', 'idle');
+      await expect(first.locator('.msg')).toHaveText('Paused');
+      expect(await page.evaluate(() => [...document.querySelectorAll('#grid video')].every(v => v.paused))).toBe(true);
+      expect(requests).toBe(before);
+      await btn.click();
+      await expect(first).toHaveAttribute('data-state', 'live');
+    });
+
+    test('the "Play" triangle is visible in high contrast mode', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      await mockStreams(page);
+      await page.goto(url);
+      await page.locator('#playBtn').click();
+      const [icon, button] = await page.locator('#playBtn').evaluate(b =>
+        [getComputedStyle(b, '::before').backgroundColor, getComputedStyle(b).backgroundColor]);
+      expect(icon).not.toBe(button);
+      expect(icon).not.toBe('rgba(0, 0, 0, 0)');
+    });
+
+    test('"Pause" removes the iframe players, "Play" loads them again', async ({ page }) => {
+      await mockStreams(page);
+      await page.goto(url);
+      await page.locator('#mode').selectOption('iframe');
+      await expect(tiles(page).first().locator('iframe')).toHaveCount(1);
+      await page.locator('#playBtn').click();
+      await expect(page.locator('#grid iframe')).toHaveCount(0);
+      await page.locator('#playBtn').click();
+      await expect(tiles(page).first().locator('iframe')).toHaveCount(1);
+    });
+
     test('a background tab pauses the streams by default', async ({ page }) => {
       await mockLiveStreams(page);
       await page.goto(url);

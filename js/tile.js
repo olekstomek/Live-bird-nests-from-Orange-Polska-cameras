@@ -27,6 +27,7 @@ export const bgUnmuteSupported = volumeSettable && !mobile;
 export const tileHooks = {
   iframeMode: () => false,        // "iframe" picked in the Mode select
   playInBackground: () => false,  // "keep playing" picked in the Background tab select
+  pausedByUser: () => false,      // "Pause" is on
   canUnmute: () => false,         // the user has interacted with the page, so unmuted playback is allowed
   isFocused: _tile => false,      // the tile is the zoomed one
   toggleFocus: _tile => {},
@@ -34,7 +35,8 @@ export const tileHooks = {
 };
 
 // Tile messages are passed as functions, so a language switch can render them again
-export const idleMsg = () => tr(document.hidden && !tileHooks.playInBackground() ? 'idleBg' : 'idleOff');
+export const idleMsg = () => tr(tileHooks.pausedByUser() ? 'idleUser'
+  : document.hidden && !tileHooks.playInBackground() ? 'idleBg' : 'idleOff');
 const pausedMsg = () => tr('pausedByBrowser');
 const clock = at => new Date(at).toLocaleTimeString(tr('locale'), { hour: '2-digit', minute: '2-digit' });
 
@@ -76,6 +78,7 @@ export class CameraTile {
     this.visible = false;
     this.manifestReady = false;
     this.mediaRecovered = false;
+    this.catchUp = false;        // just resumed: jump to the live edge once the playlist is fresh
 
     // DOM without innerHTML
     const el = this.el = document.createElement('section');
@@ -159,7 +162,7 @@ export class CameraTile {
     this.applyBgAudio(v);
     v.setAttribute('aria-label', tr('liveView', camName(this.cam)));
     v.addEventListener('playing', () => {
-      if (!live()) return;
+      if (!live() || !this.visible) return; // late event: we have just paused it
       this.disarmStall();
       this.retryMs = RETRY_MIN_MS;
       this.setState('live');
@@ -199,8 +202,16 @@ export class CameraTile {
         const ms = Math.max(STALL_MIN_MS, data.details.targetduration * 3000);
         if (ms !== this.stallMs) { this.stallMs = ms; if (this.stallTimer) { this.disarmStall(); this.armStall(); } }
       });
+      hls.on(Hls.Events.LEVEL_UPDATED, (_e, data) => {
+        if (!this.catchUp) return;
+        this.catchUp = false;
+        const edge = hls.liveSyncPosition;
+        if (Number.isFinite(edge) && edge - v.currentTime > Math.max(LIVE_CATCH_UP_S, data.details.targetduration)) v.currentTime = edge;
+      });
       hls.on(Hls.Events.ERROR, (_e, data) => {
         if (!data.fatal) return;
+        // Paused: recoverMediaError() would download and play again behind the "paused" message. "Play" starts afresh.
+        if (!this.visible) return later(() => { this.stop(); this.setState('idle', idleMsg); });
         // Decoder/buffer error: hls.js recommends trying recoverMediaError() first (once per instance)
         if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !this.mediaRecovered) {
           this.mediaRecovered = true;
@@ -278,7 +289,7 @@ export class CameraTile {
     this.retryTimer = this.endedTimer = null;
     this.disarmStall();
     this.manifestReady = false;
-    this.mediaRecovered = false;
+    this.mediaRecovered = this.catchUp = false;
     if (this.hls) { this.hls.destroy(); this.hls = null; }
     if (this.media) {
       if (this.media.tagName === 'VIDEO') { this.media.removeAttribute('src'); this.media.load(); }
@@ -315,12 +326,20 @@ export class CameraTile {
     if (v.paused) v.play().catch(() => {});
   }
 
-  /** The idle text depends on document.hidden: render it again after a tab switch (not "paused by the browser"). */
+  /** The idle text depends on why we are paused: render it again after a tab switch or "Pause" (not "paused by the browser"). */
   refreshIdleMsg() { if (this.el.dataset.state === 'idle' && this.msgFn === idleMsg) this.setState('idle', idleMsg); }
+
+  /** "Pause": forget a pending retry, so that "Play" tries again at once instead of waiting it out. */
+  cancelRetry() {
+    if (!this.retryTimer) return;
+    this.stop();
+    this.retryMs = RETRY_MIN_MS;
+    this.setState('idle', idleMsg);
+  }
 
   isBusy() { return !!(this.media || this.queued || this.retryTimer || this.endedTimer); }
 
-  /** Tile off screen, or tab in background with "Background tab: pause": stop downloading and decoding. */
+  /** Tile off screen, "Pause", or tab in background with "Background tab: pause": stop downloading and decoding. */
   setVisible(visible) {
     if (this.visible === visible) return;
     this.visible = visible;
@@ -334,7 +353,10 @@ export class CameraTile {
 
     if (visible) {
       if (this.hls && this.manifestReady) {
-        this.hls.startLoad(-1);   // for live, -1 = from the live edge
+        // After a pause the video still has a few seconds of old picture buffered (maxBufferLength) and would play the past
+        // first. The live edge is known only after the playlist is reloaded (LEVEL_UPDATED), so we jump to it there.
+        this.catchUp = true;
+        this.hls.startLoad(-1);
         this.setState('loading', () => tr('resuming'));
         this.armStall();
         this.media?.play().catch(() => {});
@@ -342,7 +364,7 @@ export class CameraTile {
         queueStart(this);
       }
     } else if (this.hls && this.manifestReady) {
-      // Manifest is loaded: pausing the download is enough, hls.js jumps back to the live edge on resume
+      // Manifest is loaded: pausing the download is enough, on resume we jump to the live edge (catchUp)
       this.hls.stopLoad();
       this.media?.pause();
       this.disarmStall();
