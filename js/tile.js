@@ -1,6 +1,6 @@
 // One tile = one camera: the player (hls.js, native HLS or iframe), its state, timers and retries.
 // Also the start queue that spreads stream starts over time.
-import { STREAM_BASE, PAGE_BASE, HLS_CONFIG, RETRY_MIN_MS, RETRY_MAX_MS, START_STAGGER_MS,
+import { STREAM_BASE, PAGE_BASE, HLS_CONFIG, RETRY_MIN_MS, RETRY_MAX_MS, RETRY_JITTER, START_STAGGER_MS,
   STALL_MIN_MS, ENDED_CHECK_MS } from './config.js';
 import { tr, camName } from './i18n.js';
 
@@ -220,9 +220,15 @@ export class CameraTile {
   /** reason: a function returning the text */
   fail(reason) {
     this.stop();
-    const s = Math.round(this.retryMs / 1000);
+    // ±20% jitter: after a network outage the tiles don't all come back in the same second
+    const delay = Math.round(this.retryMs * (1 - RETRY_JITTER + Math.random() * 2 * RETRY_JITTER));
+    const s = Math.round(delay / 1000);
     this.setState('error', () => tr('retry', reason(), s));
-    this.retryTimer = setTimeout(() => { this.retryTimer = null; this.start(); }, this.retryMs);
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      // Through the start queue, like any other start; an invisible tile just goes idle
+      if (this.visible) queueStart(this); else this.start();
+    }, delay);
     this.retryMs = Math.min(this.retryMs * 2, RETRY_MAX_MS); // backoff: 10 → 20 → 40 → … → 120 s
   }
 

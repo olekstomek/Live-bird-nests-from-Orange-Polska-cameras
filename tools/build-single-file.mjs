@@ -7,9 +7,15 @@
 //
 // How it works: the modules are concatenated in dependency order into one <script type="module">,
 // with their `import ... from './x.js'` statements removed and the `export` keywords dropped.
-// That only works if top-level names are unique across modules, so the script checks for that.
+// That only works if top-level names are unique across modules and imports use no aliases. The script checks
+// both, and then parses the joined script with `node --check`, which catches any duplicate declaration the
+// quick name check missed (e.g. the second name in `const a = 1, b = 2`).
+// CSP: the inline <script> and <style> get their sha256 hashes added to the Content-Security-Policy meta tag.
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,9 +25,14 @@ const CSS_LINK = '<link rel="stylesheet" href="css/style.css">';
 const ENTRY_RE = /^[ \t]*<!--[^\n]*-->\n([ \t]*)<script type="module" src="(js\/[^"]+)"><\/script>\n/m;
 const IMPORT_RE = /^import\s[\s\S]*?\sfrom\s+'(\.\/[^']+)';[ \t]*\n/gm;
 const EXPORT_RE = /^export\s+(?=(?:const|let|function|class|async\s+function)\s)/gm;
+const IMPORT_ALIAS_RE = /\{[^}]*\bas\b[^}]*\}/;
+const HTML_TAG = '<html lang="pl">';
+const CSP_RE = /(<meta http-equiv="Content-Security-Policy" content=")([^"]*)(">)/;
 const TOP_LEVEL_RE = /^(?:const|let|var|function|class|async\s+function)\s+([\w$]+)/gm;
 
-const read = p => readFileSync(join(ROOT, p), 'utf8');
+// CRLF → LF: a Windows checkout with core.autocrlf must give the same output (see also .gitattributes)
+const lf = text => text.replace(/\r\n/g, '\n');
+const read = p => lf(readFileSync(join(ROOT, p), 'utf8'));
 const fail = msg => { console.error(`build-single-file: ${msg}`); process.exit(2); };
 const indent = (text, pad) => text.replace(/^(?=.)/gm, pad);
 
@@ -30,7 +41,11 @@ function collect(file, order = [], seen = new Set()) {
   if (seen.has(file)) return order;
   seen.add(file);
   const src = read(file);
-  for (const [, spec] of src.matchAll(IMPORT_RE)) collect(join(dirname(file), spec), order, seen);
+  for (const [stmt, spec] of src.matchAll(IMPORT_RE)) {
+    // `import { a as b }` would leave `b` undefined once the import is removed
+    if (IMPORT_ALIAS_RE.test(stmt)) fail(`${file}: aliased import ("import { a as b }") is not supported`);
+    collect(join(dirname(file), spec), order, seen);
+  }
   order.push({ file, src });
   return order;
 }
@@ -52,16 +67,41 @@ let html = read('index.html');
 if (!html.includes(CSS_LINK)) fail(`index.html: "${CSS_LINK}" not found`);
 const entry = html.match(ENTRY_RE);
 if (!entry) fail('index.html: entry <script type="module" src="js/..."> (with a comment line above it) not found');
+if (!html.includes(HTML_TAG)) fail(`index.html: "${HTML_TAG}" not found`);
+if (!CSP_RE.test(html)) fail('index.html: <meta http-equiv="Content-Security-Policy" content="..."> not found');
 const [, pad, entryFile] = entry;
 
+/** Parses the joined modules as one module; a duplicate top-level declaration is a SyntaxError there. */
+function checkSyntax(code) {
+  const dir = mkdtempSync(join(tmpdir(), 'single-file-'));
+  const tmp = join(dir, 'joined.mjs');
+  try {
+    writeFileSync(tmp, code);
+    execFileSync(process.execPath, ['--check', tmp], { stdio: 'pipe' });
+  } catch (e) {
+    fail(`the joined script does not parse:\n${e.stderr?.toString() || e.message}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const style = `\n${indent(read('css/style.css').trim(), '    ')}\n  `;
+const script = `\n${indent(inlineModules(entryFile).trim(), pad + '  ')}\n${pad}`;
+checkSyntax(script);
+// CSP hashes cover the exact text between the tags
+const sha = text => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
+const addSource = (csp, directive, source) => csp.replace(new RegExp(`(\\b${directive}\\s[^;]*)`), `$1 ${source}`);
+
 html = html
-  .replace('<html lang="pl">', '<html lang="pl">\n<!-- GENERATED from index.html, css/ and js/ by tools/build-single-file.mjs. Do not edit by hand. -->')
-  .replace(CSS_LINK, () => `<style>\n${indent(read('css/style.css').trim(), '    ')}\n  </style>`)
-  .replace(ENTRY_RE, () => `${pad}<script type="module">\n${indent(inlineModules(entryFile).trim(), pad + '  ')}\n${pad}</script>\n`);
+  .replace(HTML_TAG, `${HTML_TAG}\n<!-- GENERATED from index.html, css/ and js/ by tools/build-single-file.mjs. Do not edit by hand. -->`)
+  .replace(CSP_RE, (_m, pre, csp, post) =>
+    pre + addSource(addSource(csp, 'script-src', sha(script)), 'style-src', sha(style)) + post)
+  .replace(CSS_LINK, () => `<style>${style}</style>`)
+  .replace(ENTRY_RE, () => `${pad}<script type="module">${script}</script>\n`);
 
 const shown = relative(ROOT, OUT);
 if (process.argv.includes('--check')) {
-  if (!existsSync(OUT) || readFileSync(OUT, 'utf8') !== html) {
+  if (!existsSync(OUT) || lf(readFileSync(OUT, 'utf8')) !== html) {
     console.error(`${shown} is out of date. Run: node tools/build-single-file.mjs`);
     process.exit(1);
   }

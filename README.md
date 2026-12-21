@@ -32,16 +32,18 @@ js/dom.js                    small DOM helpers
 js/app.js                    entry point: grid, zoom, visibility, language
 single-file/index.html       the same page in one file (GENERATED, do not edit)
 tools/build-single-file.mjs  generator of the single-file version
+tools/serve.mjs              tiny static HTTP server for local testing
+tests/page.spec.mjs          browser tests (Playwright) of both versions
 ```
 
-The code is plain ES modules, with no build step and no npm dependencies. The only library, hls.js, is loaded from jsDelivr with an SRI hash.
+The page is plain ES modules, with no build step and no npm dependencies. The only library, hls.js, is loaded from jsDelivr with an SRI hash. A Content-Security-Policy meta tag allows only jsDelivr, Orange's CDN and player.syntion.pl. `package.json` holds development tools only (Playwright for the tests).
 
 ## Running locally
 
 ES modules do not load from `file://`, so serve the multi-file version over HTTP:
 
 ```sh
-python3 -m http.server 8000
+node tools/serve.mjs     # or: python3 -m http.server 8000
 # http://localhost:8000/
 ```
 
@@ -62,12 +64,24 @@ node tools/build-single-file.mjs          # regenerates single-file/index.html
 node tools/build-single-file.mjs --check  # only checks that it is up to date
 ```
 
-The `.github/workflows/single-file.yml` workflow runs `--check` on every push and pull request, so a stale single-file version shows up as a failed check.
+Two rules keep the joining working (the generator checks both and stops with an error):
 
-Two rules keep the joining working:
+1. Top-level names must be unique across all modules. On top of a quick name check, the generator parses the joined script with `node --check`, so any duplicate declaration is caught.
+2. Imports only in the form `import { a, b } from './file.js';`, with no `as` aliases, no `export default` and no `import *`.
 
-1. Top-level names must be unique across all modules (the generator checks this and stops with an error).
-2. Imports only in the form `import { a, b } from './file.js';`, with no `export default` and no `import *`.
+The generator also adds the SHA-256 hashes of the inlined `<script>` and `<style>` to the CSP of the single-file version.
+
+## Tests and CI
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+```
+
+The browser tests open both versions of the page in Chromium, with the Orange CDN and player.syntion.pl mocked, so they don't depend on which cameras are on air. They check that the page loads with no JavaScript errors and no CSP violations, the retry after a missing stream, the camera dialog and saved preferences, the language switch, zoom and iframe mode.
+
+The `.github/workflows/ci.yml` workflow runs on every pull request and on pushes to `main`: one job checks that the single-file version is up to date (`--check`), the other runs the browser tests.
 
 ## Adding a camera
 
@@ -104,14 +118,14 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 
 ## Struktura
 
-Opis plików jest w [części angielskiej](#structure). Kod to zwykłe moduły ES, bez kroku budowania i bez zależności z npm. Jedyna biblioteka, hls.js, ładuje się z jsDelivr z sumą kontrolną SRI.
+Opis plików jest w [części angielskiej](#structure). Strona to zwykłe moduły ES, bez kroku budowania i bez zależności z npm. Jedyna biblioteka, hls.js, ładuje się z jsDelivr z sumą kontrolną SRI. Nagłówek Content-Security-Policy (w tagu meta) pozwala tylko na jsDelivr, CDN Orange i player.syntion.pl. `package.json` zawiera wyłącznie narzędzia deweloperskie (Playwright do testów).
 
 ## Uruchomienie lokalnie
 
 Moduły ES nie działają z `file://`, więc wersję wieloplikową trzeba podać przez serwer HTTP:
 
 ```sh
-python3 -m http.server 8000
+node tools/serve.mjs     # albo: python3 -m http.server 8000
 # http://localhost:8000/
 ```
 
@@ -132,12 +146,24 @@ node tools/build-single-file.mjs          # odświeża single-file/index.html
 node tools/build-single-file.mjs --check  # tylko sprawdza, czy jest aktualny
 ```
 
-Workflow `.github/workflows/single-file.yml` uruchamia `--check` przy każdym pushu i PR, więc nieodświeżona wersja jednoplikowa da czerwony status.
+Dwie zasady, żeby sklejanie działało (generator sprawdza obie i przerywa z błędem):
 
-Dwie zasady, żeby sklejanie działało:
+1. Nazwy na najwyższym poziomie modułów muszą być unikalne we wszystkich plikach. Oprócz szybkiego sprawdzenia nazw generator parsuje sklejony skrypt przez `node --check`, więc wyłapie każdą podwójną deklarację.
+2. Importy tylko w postaci `import { a, b } from './plik.js';`, bez aliasów `as`, bez `export default` i `import *`.
 
-1. Nazwy na najwyższym poziomie modułów muszą być unikalne we wszystkich plikach (generator sprawdza to i przerywa z błędem).
-2. Importy tylko w postaci `import { a, b } from './plik.js';`, bez `export default` i `import *`.
+Generator dopisuje też do CSP wersji jednoplikowej skróty SHA-256 wklejonych `<script>` i `<style>`.
+
+## Testy i CI
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+```
+
+Testy w przeglądarce otwierają obie wersje strony w Chromium, z podstawionym CDN Orange i player.syntion.pl, więc nie zależą od tego, które kamery akurat nadają. Sprawdzają, że strona ładuje się bez błędów JavaScript i bez naruszeń CSP, ponawianie po brakującym strumieniu, okno „Kamery” i zapamiętane ustawienia, przełączanie języka, powiększenie i tryb iframe.
+
+Workflow `.github/workflows/ci.yml` działa przy każdym PR i pushu do `main`: jedno zadanie sprawdza, czy wersja jednoplikowa jest aktualna (`--check`), drugie uruchamia testy w przeglądarce.
 
 ## Dodanie kamery
 

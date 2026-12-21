@@ -4,6 +4,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
+       (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
+       tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-rncXumhmJz6F86Zddkd1dQrKkMgemLYfieXB90gDrEQ='; style-src 'self' 'sha256-SmXXf0FVWXct7PEoajQ/C1JSD2kBoz/kExZM5vYVW6E='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <style>
@@ -148,7 +152,9 @@
   <header>
     <h1><span data-i18n="titlePre">Gniazda ptaków na żywo z kamer </span><span class="brand">Orange Polska</span><span data-i18n="titlePost"></span></h1>
     <button id="infoBtn" type="button" aria-haspopup="dialog" data-i18n="info">Info</button>
-    <span class="summary" id="summary" role="status" aria-live="polite"></span>
+    <span class="summary" id="summary"></span>
+    <!-- Screen readers get the summary from here, debounced: at start-up it changes for every camera that comes live -->
+    <span class="sr-only" id="summaryLive" role="status" aria-live="polite"></span>
     <div class="controls">
       <label><span data-i18n="cols">Kolumny</span>
         <select id="cols">
@@ -248,9 +254,13 @@
       backBufferLength: 0,
       liveSyncDurationCount: 3,
     };
-    const RETRY_MIN_MS = 10_000, RETRY_MAX_MS = 120_000, START_STAGGER_MS = 250;
+    const RETRY_MIN_MS = 10_000;
+    const RETRY_MAX_MS = 120_000;
+    const RETRY_JITTER = 0.2;              // retry delay ±20%
+    const START_STAGGER_MS = 250;
     const STALL_MIN_MS = 30_000;            // watchdog: this long without progress = stream is stuck (at least 3 × segment duration)
     const ENDED_CHECK_MS = 10 * 60_000;     // an ended stream is rechecked rarely, with a plain fetch of the playlist
+    const SUMMARY_ANNOUNCE_MS = 2000;       // the summary is announced to screen readers after this much quiet
     const PREFS_KEY = 'multiCamPrefs';
 
     // Project repository: shown in the Info dialog (ideas and bug reports go to Issues)
@@ -587,9 +597,15 @@
       /** reason: a function returning the text */
       fail(reason) {
         this.stop();
-        const s = Math.round(this.retryMs / 1000);
+        // ±20% jitter: after a network outage the tiles don't all come back in the same second
+        const delay = Math.round(this.retryMs * (1 - RETRY_JITTER + Math.random() * 2 * RETRY_JITTER));
+        const s = Math.round(delay / 1000);
         this.setState('error', () => tr('retry', reason(), s));
-        this.retryTimer = setTimeout(() => { this.retryTimer = null; this.start(); }, this.retryMs);
+        this.retryTimer = setTimeout(() => {
+          this.retryTimer = null;
+          // Through the start queue, like any other start; an invisible tile just goes idle
+          if (this.visible) queueStart(this); else this.start();
+        }, delay);
         this.retryMs = Math.min(this.retryMs * 2, RETRY_MAX_MS); // backoff: 10 → 20 → 40 → … → 120 s
       }
 
@@ -1070,12 +1086,18 @@
     const tileById = new Map(CAMERAS.map(c => [c.id, new CameraTile(c)]));
     let tiles = [];
 
-    let lastSummary = '';
+    const $summaryLive = document.getElementById('summaryLive');
+    let lastSummary = '', summaryTimer = null;
     function updateSummary() {
       const live = tiles.filter(t => t.el.dataset.state === 'live').length;
       const iframes = tiles.filter(t => t.el.dataset.state === 'unknown').length;
       const text = tr('summary', live, tiles.length) + (iframes ? tr('summaryIframe', iframes) : '');
-      if (text !== lastSummary) $summary.textContent = lastSummary = text; // aria-live: announce changes only
+      if (text === lastSummary) return;
+      $summary.textContent = lastSummary = text;
+      // The live region is updated only once the count has been stable for a while, so a screen reader
+      // reads "live: 16 / 19" once instead of "1 / 19", "2 / 19", … at start-up
+      clearTimeout(summaryTimer);
+      summaryTimer = setTimeout(() => { $summaryLive.textContent = lastSummary; }, SUMMARY_ANNOUNCE_MS);
     }
 
     const onScreen = t => {

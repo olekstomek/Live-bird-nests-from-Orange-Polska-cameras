@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
+       (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
+       tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <link rel="stylesheet" href="css/style.css">
@@ -11,7 +15,9 @@
   <header>
     <h1><span data-i18n="titlePre">Gniazda ptaków na żywo z kamer </span><span class="brand">Orange Polska</span><span data-i18n="titlePost"></span></h1>
     <button id="infoBtn" type="button" aria-haspopup="dialog" data-i18n="info">Info</button>
-    <span class="summary" id="summary" role="status" aria-live="polite"></span>
+    <span class="summary" id="summary"></span>
+    <!-- Screen readers get the summary from here, debounced: at start-up it changes for every camera that comes live -->
+    <span class="sr-only" id="summaryLive" role="status" aria-live="polite"></span>
     <div class="controls">
       <label><span data-i18n="cols">Kolumny</span>
         <select id="cols">

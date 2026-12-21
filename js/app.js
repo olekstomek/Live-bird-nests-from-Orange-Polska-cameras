@@ -1,5 +1,5 @@
 // Entry point: preferences, the grid of tiles, zoom, visibility, language and the Info dialog.
-import { CAMERAS, RETRY_MIN_MS, PREFS_KEY } from './config.js';
+import { CAMERAS, RETRY_MIN_MS, PREFS_KEY, SUMMARY_ANNOUNCE_MS } from './config.js';
 import { I18N, LANGS, lang, setLang, browserLang, tr } from './i18n.js';
 import { CameraTile, tileHooks, queueStart, idleMsg } from './tile.js';
 import { camById, sel, setSel, loadSelection } from './selection.js';
@@ -43,12 +43,18 @@ Object.assign(tileHooks, {
 const tileById = new Map(CAMERAS.map(c => [c.id, new CameraTile(c)]));
 let tiles = [];
 
-let lastSummary = '';
+const $summaryLive = document.getElementById('summaryLive');
+let lastSummary = '', summaryTimer = null;
 function updateSummary() {
   const live = tiles.filter(t => t.el.dataset.state === 'live').length;
   const iframes = tiles.filter(t => t.el.dataset.state === 'unknown').length;
   const text = tr('summary', live, tiles.length) + (iframes ? tr('summaryIframe', iframes) : '');
-  if (text !== lastSummary) $summary.textContent = lastSummary = text; // aria-live: announce changes only
+  if (text === lastSummary) return;
+  $summary.textContent = lastSummary = text;
+  // The live region is updated only once the count has been stable for a while, so a screen reader
+  // reads "live: 16 / 19" once instead of "1 / 19", "2 / 19", … at start-up
+  clearTimeout(summaryTimer);
+  summaryTimer = setTimeout(() => { $summaryLive.textContent = lastSummary; }, SUMMARY_ANNOUNCE_MS);
 }
 
 const onScreen = t => {
