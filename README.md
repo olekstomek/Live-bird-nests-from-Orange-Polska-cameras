@@ -14,7 +14,7 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 - A "Cameras" dialog: pick cameras and set their order (arrow buttons or mouse drag and drop).
 - Zoom into a single camera, choose the number of columns.
 - Streams that are off screen are paused, ended streams are checked rarely, and errors are retried with a growing delay.
-- *Background tab*: by default the streams pause when the tab is in the background or the window is minimised; *keep playing* leaves them on (Chrome needs one click on the page first, see the tooltip).
+- *Background tab*: by default the streams pause when the tab is in the background or the window is minimised; *keep playing* leaves them on (Chrome needs one click on the page first, see the tooltip). On phones and tablets (iPad too) the streams stay muted, so the browser may still pause them.
 - An "Info" dialog with the story of the cameras and its sources (the Orange press office blog).
 - Settings are stored only in the browser (`localStorage`, key `multiCamPrefs`).
 
@@ -116,7 +116,7 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 - Okno „Kamery”: wybór kamer i ich kolejność (strzałki albo przeciąganie myszą).
 - Powiększenie jednej kamery, wybór liczby kolumn.
 - Strumienie spoza ekranu są wstrzymywane, zakończone transmisje są sprawdzane rzadko, a błędy ponawiane z rosnącym odstępem.
-- *W tle karty*: domyślnie strumienie stają, gdy karta jest w tle albo okno jest zminimalizowane; *graj dalej* zostawia je włączone (Chrome potrzebuje najpierw jednego kliknięcia na stronie, patrz podpowiedź).
+- *W tle karty*: domyślnie strumienie stają, gdy karta jest w tle albo okno jest zminimalizowane; *graj dalej* zostawia je włączone (Chrome potrzebuje najpierw jednego kliknięcia na stronie, patrz podpowiedź). Na telefonach i tabletach (także iPad) strumienie zostają wyciszone, więc przeglądarka może je i tak wstrzymać.
 - Okno „Info” z historią kamer i źródłami (blog Biura Prasowego Orange).
 - Ustawienia zapisuje tylko przeglądarka (`localStorage`, klucz `multiCamPrefs`).
 

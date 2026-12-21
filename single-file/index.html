@@ -7,7 +7,7 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-C3gbWSnmt7mCPCe31Eez7egD/8VgkMj8caL3HiKy7OU='; style-src 'self' 'sha256-SmXXf0FVWXct7PEoajQ/C1JSD2kBoz/kExZM5vYVW6E='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-mq0jsmGWRiq5c4WbVEMW9UkHqLEKdX45zazpv/HtCiQ='; style-src 'self' 'sha256-SmXXf0FVWXct7PEoajQ/C1JSD2kBoz/kExZM5vYVW6E='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <style>
@@ -169,7 +169,7 @@
         </select>
       </label>
       <label><span data-i18n="bg">W tle karty</span>
-        <select id="bg" data-i18n-title="bgTitle" title="Co robią strumienie, gdy karta jest w tle albo okno jest zminimalizowane. Granie w tle zużywa transfer jak na widocznej stronie i działa po pierwszym kliknięciu na stronie.">
+        <select id="bg" data-i18n-title="bgTitle" title="Co robią strumienie, gdy karta jest w tle albo okno jest zminimalizowane. Granie w tle zużywa transfer jak na widocznej stronie i działa po pierwszym kliknięciu na stronie. Na telefonach i tabletach (także iPad) strumienie zostają wyciszone, więc przeglądarka może je wstrzymać.">
           <option value="pause" data-i18n="bgPause">wstrzymaj</option>
           <option value="play" data-i18n="bgPlay">graj dalej</option>
         </select>
@@ -293,7 +293,7 @@
         modeTitle: 'hls: lekki, jeden odtwarzacz na stronę. iframe: strony player.syntion.pl jak w starej wersji',
         modeHls: 'bezpośredni (hls.js)', modeIframe: 'iframe (player.syntion.pl)',
         bg: 'W tle karty', bgPause: 'wstrzymaj', bgPlay: 'graj dalej',
-        bgTitle: 'Co robią strumienie, gdy karta jest w tle albo okno jest zminimalizowane. Granie w tle zużywa transfer jak na widocznej stronie i działa po pierwszym kliknięciu na stronie.',
+        bgTitle: 'Co robią strumienie, gdy karta jest w tle albo okno jest zminimalizowane. Granie w tle zużywa transfer jak na widocznej stronie i działa po pierwszym kliknięciu na stronie. Na telefonach i tabletach (także iPad) strumienie zostają wyciszone, więc przeglądarka może je wstrzymać.',
         reload: 'Odśwież wszystkie',
         empty: 'Nie wybrano żadnej kamery. Wybierz je przyciskiem „Kamery” u góry.',
         camsBtn: (n, all) => `Kamery (${n}/${all})`,
@@ -319,7 +319,7 @@
         zoomTitle: 'Powiększ / wróć', zoom: n => `Powiększ: ${n}`, unzoom: n => `Wróć do siatki: ${n}`,
         source: 'źródło', sourceTitle: 'Otwórz źródło', sourceAria: n => `Źródło: ${n} (nowa karta)`,
         player: n => `Odtwarzacz: ${n}`, liveView: n => `Podgląd na żywo: ${n}`,
-        idleBg: 'Wstrzymane (karta w tle)', idleOff: 'Wstrzymane (poza ekranem)',
+        idleBg: 'Wstrzymane (karta w tle)', idleOff: 'Wstrzymane (poza ekranem)', pausedByBrowser: 'Wstrzymane przez przeglądarkę',
         queued: 'Czekam w kolejce…', connecting: 'Łączenie…', buffering: 'Buforowanie…', resuming: 'Wznawianie…',
         noSignal: 'Brak sygnału', noSignalCode: code => `Brak sygnału (${code})`, playError: d => `Błąd odtwarzania (${d})`,
         noData: 'Brak nowych danych', noUrl: 'Brak adresu strumienia w konfiguracji.',
@@ -340,7 +340,7 @@
         modeTitle: 'hls: lightweight, one player for the page. iframe: player.syntion.pl pages, as in the old version',
         modeHls: 'direct (hls.js)', modeIframe: 'iframe (player.syntion.pl)',
         bg: 'Background tab', bgPause: 'pause', bgPlay: 'keep playing',
-        bgTitle: 'What the streams do while the tab is in the background or the window is minimised. Playing in the background uses as much data as a visible page and works after the first click on the page.',
+        bgTitle: 'What the streams do while the tab is in the background or the window is minimised. Playing in the background uses as much data as a visible page and works after the first click on the page. On phones and tablets (iPad too) the streams stay muted, so the browser may pause them.',
         reload: 'Reload all',
         empty: 'No camera selected. Pick some with the “Cameras” button at the top.',
         camsBtn: (n, all) => `Cameras (${n}/${all})`,
@@ -366,7 +366,7 @@
         zoomTitle: 'Zoom in / back', zoom: n => `Zoom in: ${n}`, unzoom: n => `Back to grid: ${n}`,
         source: 'source', sourceTitle: 'Open the source', sourceAria: n => `Source: ${n} (new tab)`,
         player: n => `Player: ${n}`, liveView: n => `Live view: ${n}`,
-        idleBg: 'Paused (tab in background)', idleOff: 'Paused (off screen)',
+        idleBg: 'Paused (tab in background)', idleOff: 'Paused (off screen)', pausedByBrowser: 'Paused by the browser',
         queued: 'Waiting in queue…', connecting: 'Connecting…', buffering: 'Buffering…', resuming: 'Resuming…',
         noSignal: 'No signal', noSignalCode: code => `No signal (${code})`, playError: d => `Playback error (${d})`,
         noData: 'No new data', noUrl: 'No stream address in the configuration.',
@@ -400,6 +400,16 @@
     const nativeHls = document.createElement('video').canPlayType('application/vnd.apple.mpegurl') !== '';
 
     /**
+     * Can "Background tab: keep playing" unmute the videos at an inaudible volume?
+     * - iOS / iPadOS: video.volume cannot be set from JS (it stays 1), so unmuting would play the sound at full volume.
+     * - Phones and tablets: an unmuted video takes the audio focus and pauses music in other apps.
+     * There the videos stay muted, and the browser may pause them in a background tab.
+     */
+    const volumeSettable = (() => { const v = document.createElement('video'); v.volume = 0.5; return v.volume === 0.5; })();
+    const mobile = navigator.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent);
+    const bgUnmuteSupported = volumeSettable && !mobile;
+
+    /**
      * Links from the tiles back to the page; app.js fills them in.
      * Keeps this module free of the grid, zoom and settings code.
      */
@@ -414,6 +424,7 @@
 
     // Tile messages are passed as functions, so a language switch can render them again
     const idleMsg = () => tr(document.hidden && !tileHooks.playInBackground() ? 'idleBg' : 'idleOff');
+    const pausedMsg = () => tr('pausedByBrowser');
     const clock = at => new Date(at).toLocaleTimeString(tr('locale'), { hour: '2-digit', minute: '2-digit' });
 
     // Start queue: one start every START_STAGGER_MS so 19 streams don't open at the same moment.
@@ -542,6 +553,13 @@
           this.retryMs = RETRY_MIN_MS;
           this.setState('live');
         });
+        // Paused by the browser, not by us (setVisible() clears this.visible before it pauses, stop() bumps gen):
+        // e.g. Chrome pauses a muted video in a background tab. Back in the tab, onTabVisible() plays it again.
+        v.addEventListener('pause', () => {
+          if (!live() || !this.visible || v.ended) return;
+          this.disarmStall();
+          this.setState('idle', pausedMsg);
+        });
         v.addEventListener('waiting', () => {
           if (!live() || !this.visible) return;
           this.setState('loading', () => tr('buffering'));
@@ -662,23 +680,32 @@
        * "Background tab: keep playing". Chrome pauses a muted video as soon as the tab is hidden, and pauses a live
        * (MSE) stream again right after play() (checked on Chrome 158). An unmuted video at a volume nobody can hear
        * keeps playing. Unmuting needs a click or key press on the page first (autoplay policy), so until then the
-       * video stays muted and the browser may pause it in the background.
+       * video stays muted and the browser may pause it in the background. Never on iOS and mobile (bgUnmuteSupported).
        */
       applyBgAudio(v = this.media) {
         if (v?.tagName !== 'VIDEO') return;
-        const on = tileHooks.playInBackground() && tileHooks.canUnmute();
+        const on = bgUnmuteSupported && tileHooks.playInBackground() && tileHooks.canUnmute();
         v.volume = on ? BG_VOLUME : 1;
         v.muted = !on;
       }
 
-      /** Back from a background tab: play again if the browser paused us, and jump to the live edge if we fell behind. */
+      /**
+       * Back from a background tab: jump to the live edge if we fell behind (hls.js only), and play again if the
+       * browser paused us (also native HLS).
+       */
       onTabVisible() {
         const v = this.media;
-        if (!this.visible || v?.tagName !== 'VIDEO' || !this.hls || !this.manifestReady) return;
-        const edge = this.hls.liveSyncPosition;
-        if (Number.isFinite(edge) && edge - v.currentTime > LIVE_CATCH_UP_S) v.currentTime = edge;
+        if (!this.visible || v?.tagName !== 'VIDEO') return;
+        if (this.hls) {
+          if (!this.manifestReady) return;
+          const edge = this.hls.liveSyncPosition;
+          if (Number.isFinite(edge) && edge - v.currentTime > LIVE_CATCH_UP_S) v.currentTime = edge;
+        }
         if (v.paused) v.play().catch(() => {});
       }
+
+      /** The idle text depends on document.hidden: render it again after a tab switch (not "paused by the browser"). */
+      refreshIdleMsg() { if (this.el.dataset.state === 'idle' && this.msgFn === idleMsg) this.setState('idle', idleMsg); }
 
       isBusy() { return !!(this.media || this.queued || this.retryTimer || this.endedTimer); }
 
@@ -1202,7 +1229,7 @@
     }, { rootMargin: '200px' });
     document.addEventListener('visibilitychange', () => tiles.forEach(tile => {
       tile.setVisible(shouldBeVisible(tile));
-      if (tile.el.dataset.state === 'idle') tile.setState('idle', idleMsg); // e.g. "background tab" → "off screen"
+      tile.refreshIdleMsg(); // e.g. "background tab" → "off screen"
       if (!document.hidden) tile.onTabVisible();
     }));
 
@@ -1262,11 +1289,20 @@
     closeOnBackdrop($infoDlg);
 
     // ---------------------------------------------------------------------------
+    // Media Session: with "Background tab: keep playing" the videos are unmuted, so the browser and the OS may list
+    // the page in their media controls (Chrome's media hub, Windows media overlay). Name it after the page.
+    function setMediaSession() {
+      if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
+      navigator.mediaSession.metadata = new MediaMetadata({ title: tr('docTitle'), artist: 'Orange Polska' });
+    }
+
+    // ---------------------------------------------------------------------------
     // Language
     const $langBtn = document.getElementById('langBtn');
     function applyLang() {
       document.documentElement.lang = lang;
       document.title = tr('docTitle');
+      setMediaSession();
       document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = tr(n.dataset.i18n); });
       document.querySelectorAll('[data-i18n-title]').forEach(n => { n.title = tr(n.dataset.i18nTitle); });
       // The button offers the other language, so its text and title are in that language

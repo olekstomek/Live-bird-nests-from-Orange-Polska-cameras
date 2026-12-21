@@ -122,7 +122,7 @@ const io = new IntersectionObserver(entries => {
 }, { rootMargin: '200px' });
 document.addEventListener('visibilitychange', () => tiles.forEach(tile => {
   tile.setVisible(shouldBeVisible(tile));
-  if (tile.el.dataset.state === 'idle') tile.setState('idle', idleMsg); // e.g. "background tab" → "off screen"
+  tile.refreshIdleMsg(); // e.g. "background tab" → "off screen"
   if (!document.hidden) tile.onTabVisible();
 }));
 
@@ -182,11 +182,20 @@ $infoDlg.addEventListener('close', () => $infoBtn.focus());
 closeOnBackdrop($infoDlg);
 
 // ---------------------------------------------------------------------------
+// Media Session: with "Background tab: keep playing" the videos are unmuted, so the browser and the OS may list
+// the page in their media controls (Chrome's media hub, Windows media overlay). Name it after the page.
+function setMediaSession() {
+  if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
+  navigator.mediaSession.metadata = new MediaMetadata({ title: tr('docTitle'), artist: 'Orange Polska' });
+}
+
+// ---------------------------------------------------------------------------
 // Language
 const $langBtn = document.getElementById('langBtn');
 function applyLang() {
   document.documentElement.lang = lang;
   document.title = tr('docTitle');
+  setMediaSession();
   document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = tr(n.dataset.i18n); });
   document.querySelectorAll('[data-i18n-title]').forEach(n => { n.title = tr(n.dataset.i18nTitle); });
   // The button offers the other language, so its text and title are in that language
