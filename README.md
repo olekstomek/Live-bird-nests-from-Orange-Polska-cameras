@@ -14,6 +14,7 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 - A "Cameras" dialog: pick cameras and set their order (arrow buttons or mouse drag and drop).
 - Zoom into a single camera, choose the number of columns.
 - Streams that are off screen are paused, ended streams are checked rarely, and errors are retried with a growing delay.
+- *Pause* / *Play*: stops every stream and its download without reloading the page (the last frame stays), then resumes from the current live moment. In iframe mode the players are removed and loaded again.
 - *Background tab*: by default the streams pause when the tab is in the background or the window is minimised; *keep playing* leaves them on (Chrome needs one click on the page first, see the tooltip). On phones and tablets (iPad too) the streams stay muted, so the browser may still pause them.
 - The screen stays on while a stream plays (Screen Wake Lock API, as YouTube or Twitch do), and may turn off again 30 s after the last one stops. It does not stop a manual lock or a system policy. In iframe mode the page can't see whether a stream inside has ended, so the screen stays on for as long as the page is visible.
 - An "Info" dialog with the story of the cameras and its sources (the Orange press office blog).
@@ -118,6 +119,7 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 - Okno „Kamery”: wybór kamer i ich kolejność (strzałki albo przeciąganie myszą).
 - Powiększenie jednej kamery, wybór liczby kolumn.
 - Strumienie spoza ekranu są wstrzymywane, zakończone transmisje są sprawdzane rzadko, a błędy ponawiane z rosnącym odstępem.
+- *Pauza* / *Wznów*: zatrzymuje wszystkie strumienie i ich pobieranie bez przeładowania strony (zostaje ostatnia klatka), a potem wznawia od bieżącego momentu na żywo. W trybie iframe odtwarzacze są usuwane i ładowane od nowa.
 - *W tle karty*: domyślnie strumienie stają, gdy karta jest w tle albo okno jest zminimalizowane; *graj dalej* zostawia je włączone (Chrome potrzebuje najpierw jednego kliknięcia na stronie, patrz podpowiedź). Na telefonach i tabletach (także iPad) strumienie zostają wyciszone, więc przeglądarka może je i tak wstrzymać.
 - Ekran nie gaśnie, dopóki gra jakiś strumień (Screen Wake Lock API, jak na YouTube czy Twitchu), i może zgasnąć 30 s po zatrzymaniu ostatniego. Nie blokuje to ręcznego zablokowania ekranu ani zasad systemu. W trybie iframe strona nie widzi, czy transmisja w środku się skończyła, więc ekran nie gaśnie, dopóki strona jest widoczna.
 - Okno „Info” z historią kamer i źródłami (blog Biura Prasowego Orange).

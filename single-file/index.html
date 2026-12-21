@@ -7,7 +7,7 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-g4viD5j1AlQ8GVtdzwAgYZrL5/lgT/f0cjqtnx+bL9w='; style-src 'self' 'sha256-SmXXf0FVWXct7PEoajQ/C1JSD2kBoz/kExZM5vYVW6E='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-QlYfpvbi6cIh9El1s2T/gma2Kx+NL6H2bvKCtticvKE='; style-src 'self' 'sha256-8oJK/wpSqHvlkQZQt8gSpi7LbIv2b1180ozV4MNLIHg='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <style>
@@ -44,6 +44,11 @@
       border-radius: 6px; padding: 4px 10px; font: inherit; cursor: pointer;
     }
     button:hover, select:hover { border-color: var(--accent); }
+    /* Pause / Play for all streams. Fixed width: the header must not re-wrap, and move the button, when the label changes */
+    #playBtn { min-width: 6.5em; }
+    #playBtn::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 7px;
+      border: solid currentColor; border-width: 0 3px; }
+    #playBtn[data-act="play"]::before { border: 0; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
     /* Grid: auto-fill instead of a fixed 4 columns; min(…, 100%) keeps it from overflowing on narrow phones */
@@ -175,6 +180,7 @@
         </select>
       </label>
       <button id="camsBtn" type="button" aria-haspopup="dialog">Kamery</button>
+      <button id="playBtn" type="button" data-act="pause">Pauza</button>
       <button id="reload" type="button" data-i18n="reload">Odśwież wszystkie</button>
     </div>
     <div class="aside">
@@ -267,7 +273,7 @@
     const STALL_MIN_MS = 30_000;            // watchdog: this long without progress = stream is stuck (at least 3 × segment duration)
     const ENDED_CHECK_MS = 10 * 60_000;     // an ended stream is rechecked rarely, with a plain fetch of the playlist
     const BG_VOLUME = 0.0001;               // "Background tab: keep playing": unmuted at -80 dB, inaudible (see applyBgAudio)
-    const LIVE_CATCH_UP_S = 15;             // back in the tab: this far (s) behind the live edge = jump to the edge
+    const LIVE_CATCH_UP_S = 15;             // resumed or back in the tab: this far (s) behind the live edge = jump to the edge
     const SUMMARY_ANNOUNCE_MS = 2000;       // the summary is announced to screen readers after this much quiet
     const PREFS_KEY = 'multiCamPrefs';
 
@@ -295,6 +301,9 @@
         bg: 'W tle karty', bgPause: 'wstrzymaj', bgPlay: 'graj dalej',
         bgTitle: 'Co robią strumienie, gdy karta jest w tle albo okno jest zminimalizowane. Granie w tle zużywa transfer jak na widocznej stronie i działa po pierwszym kliknięciu na stronie. Na telefonach i tabletach (także iPad) strumienie zostają wyciszone, więc przeglądarka może je wstrzymać.',
         reload: 'Odśwież wszystkie',
+        pauseAll: 'Pauza', playAll: 'Wznów',
+        pauseAllTitle: 'Zatrzymaj wszystkie strumienie i ich pobieranie, bez przeładowania strony',
+        playAllTitle: 'Wznów wszystkie strumienie od bieżącego momentu na żywo',
         empty: 'Nie wybrano żadnej kamery. Wybierz je przyciskiem „Kamery” u góry.',
         camsBtn: (n, all) => `Kamery (${n}/${all})`,
         camCount: (n, all) => `wybrane: ${n} z ${all}`,
@@ -319,7 +328,7 @@
         zoomTitle: 'Powiększ / wróć', zoom: n => `Powiększ: ${n}`, unzoom: n => `Wróć do siatki: ${n}`,
         source: 'źródło', sourceTitle: 'Otwórz źródło', sourceAria: n => `Źródło: ${n} (nowa karta)`,
         player: n => `Odtwarzacz: ${n}`, liveView: n => `Podgląd na żywo: ${n}`,
-        idleBg: 'Wstrzymane (karta w tle)', idleOff: 'Wstrzymane (poza ekranem)', pausedByBrowser: 'Wstrzymane przez przeglądarkę',
+        idleUser: 'Wstrzymane', idleBg: 'Wstrzymane (karta w tle)', idleOff: 'Wstrzymane (poza ekranem)', pausedByBrowser: 'Wstrzymane przez przeglądarkę',
         queued: 'Czekam w kolejce…', connecting: 'Łączenie…', buffering: 'Buforowanie…', resuming: 'Wznawianie…',
         noSignal: 'Brak sygnału', noSignalCode: code => `Brak sygnału (${code})`, playError: d => `Błąd odtwarzania (${d})`,
         noData: 'Brak nowych danych', noUrl: 'Brak adresu strumienia w konfiguracji.',
@@ -342,6 +351,9 @@
         bg: 'Background tab', bgPause: 'pause', bgPlay: 'keep playing',
         bgTitle: 'What the streams do while the tab is in the background or the window is minimised. Playing in the background uses as much data as a visible page and works after the first click on the page. On phones and tablets (iPad too) the streams stay muted, so the browser may pause them.',
         reload: 'Reload all',
+        pauseAll: 'Pause', playAll: 'Play',
+        pauseAllTitle: 'Stop all streams and their downloads, without reloading the page',
+        playAllTitle: 'Resume all streams from the current live moment',
         empty: 'No camera selected. Pick some with the “Cameras” button at the top.',
         camsBtn: (n, all) => `Cameras (${n}/${all})`,
         camCount: (n, all) => `selected: ${n} of ${all}`,
@@ -366,7 +378,7 @@
         zoomTitle: 'Zoom in / back', zoom: n => `Zoom in: ${n}`, unzoom: n => `Back to grid: ${n}`,
         source: 'source', sourceTitle: 'Open the source', sourceAria: n => `Source: ${n} (new tab)`,
         player: n => `Player: ${n}`, liveView: n => `Live view: ${n}`,
-        idleBg: 'Paused (tab in background)', idleOff: 'Paused (off screen)', pausedByBrowser: 'Paused by the browser',
+        idleUser: 'Paused', idleBg: 'Paused (tab in background)', idleOff: 'Paused (off screen)', pausedByBrowser: 'Paused by the browser',
         queued: 'Waiting in queue…', connecting: 'Connecting…', buffering: 'Buffering…', resuming: 'Resuming…',
         noSignal: 'No signal', noSignalCode: code => `No signal (${code})`, playError: d => `Playback error (${d})`,
         noData: 'No new data', noUrl: 'No stream address in the configuration.',
@@ -416,6 +428,7 @@
     const tileHooks = {
       iframeMode: () => false,        // "iframe" picked in the Mode select
       playInBackground: () => false,  // "keep playing" picked in the Background tab select
+      pausedByUser: () => false,      // "Pause" is on
       canUnmute: () => false,         // the user has interacted with the page, so unmuted playback is allowed
       isFocused: _tile => false,      // the tile is the zoomed one
       toggleFocus: _tile => {},
@@ -423,7 +436,8 @@
     };
 
     // Tile messages are passed as functions, so a language switch can render them again
-    const idleMsg = () => tr(document.hidden && !tileHooks.playInBackground() ? 'idleBg' : 'idleOff');
+    const idleMsg = () => tr(tileHooks.pausedByUser() ? 'idleUser'
+      : document.hidden && !tileHooks.playInBackground() ? 'idleBg' : 'idleOff');
     const pausedMsg = () => tr('pausedByBrowser');
     const clock = at => new Date(at).toLocaleTimeString(tr('locale'), { hour: '2-digit', minute: '2-digit' });
 
@@ -465,6 +479,7 @@
         this.visible = false;
         this.manifestReady = false;
         this.mediaRecovered = false;
+        this.catchUp = false;        // just resumed: jump to the live edge once the playlist is fresh
 
         // DOM without innerHTML
         const el = this.el = document.createElement('section');
@@ -548,7 +563,7 @@
         this.applyBgAudio(v);
         v.setAttribute('aria-label', tr('liveView', camName(this.cam)));
         v.addEventListener('playing', () => {
-          if (!live()) return;
+          if (!live() || !this.visible) return; // late event: we have just paused it
           this.disarmStall();
           this.retryMs = RETRY_MIN_MS;
           this.setState('live');
@@ -587,6 +602,12 @@
             // Watchdog scaled to segment duration (Konstancin 1 has ~62 s segments)
             const ms = Math.max(STALL_MIN_MS, data.details.targetduration * 3000);
             if (ms !== this.stallMs) { this.stallMs = ms; if (this.stallTimer) { this.disarmStall(); this.armStall(); } }
+          });
+          hls.on(Hls.Events.LEVEL_UPDATED, (_e, data) => {
+            if (!this.catchUp) return;
+            this.catchUp = false;
+            const edge = hls.liveSyncPosition;
+            if (Number.isFinite(edge) && edge - v.currentTime > Math.max(LIVE_CATCH_UP_S, data.details.targetduration)) v.currentTime = edge;
           });
           hls.on(Hls.Events.ERROR, (_e, data) => {
             if (!data.fatal) return;
@@ -667,7 +688,7 @@
         this.retryTimer = this.endedTimer = null;
         this.disarmStall();
         this.manifestReady = false;
-        this.mediaRecovered = false;
+        this.mediaRecovered = this.catchUp = false;
         if (this.hls) { this.hls.destroy(); this.hls = null; }
         if (this.media) {
           if (this.media.tagName === 'VIDEO') { this.media.removeAttribute('src'); this.media.load(); }
@@ -704,12 +725,20 @@
         if (v.paused) v.play().catch(() => {});
       }
 
-      /** The idle text depends on document.hidden: render it again after a tab switch (not "paused by the browser"). */
+      /** The idle text depends on why we are paused: render it again after a tab switch or "Pause" (not "paused by the browser"). */
       refreshIdleMsg() { if (this.el.dataset.state === 'idle' && this.msgFn === idleMsg) this.setState('idle', idleMsg); }
+
+      /** "Pause": forget a pending retry, so that "Play" tries again at once instead of waiting it out. */
+      cancelRetry() {
+        if (!this.retryTimer) return;
+        this.stop();
+        this.retryMs = RETRY_MIN_MS;
+        this.setState('idle', idleMsg);
+      }
 
       isBusy() { return !!(this.media || this.queued || this.retryTimer || this.endedTimer); }
 
-      /** Tile off screen, or tab in background with "Background tab: pause": stop downloading and decoding. */
+      /** Tile off screen, "Pause", or tab in background with "Background tab: pause": stop downloading and decoding. */
       setVisible(visible) {
         if (this.visible === visible) return;
         this.visible = visible;
@@ -723,7 +752,10 @@
 
         if (visible) {
           if (this.hls && this.manifestReady) {
-            this.hls.startLoad(-1);   // for live, -1 = from the live edge
+            // startLoad() continues from the old position for as long as the playlist still has it (~30 s and more), so after
+            // a pause we would play the past. The live edge is known only after the playlist is reloaded (LEVEL_UPDATED).
+            this.catchUp = true;
+            this.hls.startLoad(-1);
             this.setState('loading', () => tr('resuming'));
             this.armStall();
             this.media?.play().catch(() => {});
@@ -731,7 +763,7 @@
             queueStart(this);
           }
         } else if (this.hls && this.manifestReady) {
-          // Manifest is loaded: pausing the download is enough, hls.js jumps back to the live edge on resume
+          // Manifest is loaded: pausing the download is enough, on resume we jump to the live edge (catchUp)
           this.hls.stopLoad();
           this.media?.pause();
           this.disarmStall();
@@ -1181,6 +1213,7 @@
     const $cols = document.getElementById('cols');
     const $mode = document.getElementById('mode');
     const $bg = document.getElementById('bg');
+    const $playBtn = document.getElementById('playBtn');
 
     // Preferences: a corrupted or blocked localStorage must not break the page
     let prefs = {};
@@ -1210,9 +1243,11 @@
     for (const type of ['pointerdown', 'keydown']) {
       addEventListener(type, () => { interacted = true; applyBgAudio(); }, { once: true, capture: true });
     }
+    let userPaused = false;   // "Pause"; not saved, a freshly opened page always plays
     let focused = null;   // the zoomed tile (set before the tiles are created: relabel() reads it)
     Object.assign(tileHooks, {
       iframeMode: () => $mode.value === 'iframe',
+      pausedByUser: () => userPaused,
       playInBackground: () => $bg.value === 'play',
       canUnmute: () => navigator.userActivation?.hasBeenActive ?? interacted,
       isFocused: tile => focused === tile,
@@ -1244,13 +1279,31 @@
     };
     // A background tab pauses everything, unless "Background tab: keep playing" is picked
     const pausedByTab = () => document.hidden && $bg.value === 'pause';
-    const shouldBeVisible = t => !pausedByTab() && (focused ? t === focused : onScreen(t));
+    const pausedByPage = () => userPaused || pausedByTab();
+    const shouldBeVisible = t => !pausedByPage() && (focused ? t === focused : onScreen(t));
 
     function startAll() {
       tiles.forEach(t => { t.stop(); t.visible = shouldBeVisible(t); t.retryMs = RETRY_MIN_MS; });
       tiles.forEach(t => {
         if (t.visible) queueStart(t);
         else t.start(); // "paused" state right away; starts once the tile comes on screen
+      });
+    }
+
+    function renderPlayBtn() {
+      // The label says what a click does, so no aria-pressed (it would contradict the label)
+      $playBtn.dataset.act = userPaused ? 'play' : 'pause';
+      $playBtn.textContent = tr(userPaused ? 'playAll' : 'pauseAll');
+      $playBtn.title = tr(userPaused ? 'playAllTitle' : 'pauseAllTitle');
+    }
+    /** "Pause" / "Play": players stay in place with their last frame, and resume at the live edge. */
+    function setUserPaused(on) {
+      userPaused = on;
+      renderPlayBtn();
+      tiles.forEach(t => {
+        if (on) t.cancelRetry();
+        t.setVisible(shouldBeVisible(t));
+        t.refreshIdleMsg(); // e.g. "off screen" → "paused"
       });
     }
 
@@ -1273,8 +1326,8 @@
           prev.focusBtn.focus({ preventScroll: true });
         }
       }
-      // Intentional: leaving zoom starts every tile, including the ones off screen
-      tiles.forEach(t => t.setVisible(!focused || t === focused));
+      // Intentional: leaving zoom starts every tile, including the ones off screen (unless "Pause" is on)
+      tiles.forEach(t => t.setVisible(!userPaused && (!focused || t === focused)));
     }
     const $infoDlg = document.getElementById('infoDialog');
     // Escape with a dialog open closes only the dialog, not zoom
@@ -1288,7 +1341,7 @@
       entries.forEach(en => {
         const t = tiles.find(x => x.el === en.target);
         if (!t) return; // tile was just disabled in the camera dialog
-        t.setVisible(en.isIntersecting && !pausedByTab());
+        t.setVisible(en.isIntersecting && !pausedByPage());
       });
     }, { rootMargin: '200px' });
     document.addEventListener('visibilitychange', () => tiles.forEach(tile => {
@@ -1375,6 +1428,7 @@
       $langBtn.lang = other;
       $langBtn.title = I18N[other].langSwitch;
       for (const tile of tileById.values()) tile.relabel();
+      renderPlayBtn();
       updateCounts();
       lastSummary = '';
       updateSummary();
@@ -1393,7 +1447,12 @@
     $mode.addEventListener('change', () => { savePrefs(); startAll(); });
     // Changed only while the tab is visible, so it takes effect at the next switch to the background
     $bg.addEventListener('change', () => { savePrefs(); applyBgAudio(); });
-    document.getElementById('reload').addEventListener('click', startAll);
+    $playBtn.addEventListener('click', () => setUserPaused(!userPaused));
+    document.getElementById('reload').addEventListener('click', () => {
+      userPaused = false; // reloading means playing again
+      renderPlayBtn();
+      startAll();
+    });
 
     $grid.dataset.cols = $cols.value;
     applyLang();

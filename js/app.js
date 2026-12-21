@@ -13,6 +13,7 @@ const $summary = document.getElementById('summary');
 const $cols = document.getElementById('cols');
 const $mode = document.getElementById('mode');
 const $bg = document.getElementById('bg');
+const $playBtn = document.getElementById('playBtn');
 
 // Preferences: a corrupted or blocked localStorage must not break the page
 let prefs = {};
@@ -42,9 +43,11 @@ const applyBgAudio = () => tiles.forEach(t => t.applyBgAudio());
 for (const type of ['pointerdown', 'keydown']) {
   addEventListener(type, () => { interacted = true; applyBgAudio(); }, { once: true, capture: true });
 }
+let userPaused = false;   // "Pause"; not saved, a freshly opened page always plays
 let focused = null;   // the zoomed tile (set before the tiles are created: relabel() reads it)
 Object.assign(tileHooks, {
   iframeMode: () => $mode.value === 'iframe',
+  pausedByUser: () => userPaused,
   playInBackground: () => $bg.value === 'play',
   canUnmute: () => navigator.userActivation?.hasBeenActive ?? interacted,
   isFocused: tile => focused === tile,
@@ -76,13 +79,31 @@ const onScreen = t => {
 };
 // A background tab pauses everything, unless "Background tab: keep playing" is picked
 const pausedByTab = () => document.hidden && $bg.value === 'pause';
-const shouldBeVisible = t => !pausedByTab() && (focused ? t === focused : onScreen(t));
+const pausedByPage = () => userPaused || pausedByTab();
+const shouldBeVisible = t => !pausedByPage() && (focused ? t === focused : onScreen(t));
 
 function startAll() {
   tiles.forEach(t => { t.stop(); t.visible = shouldBeVisible(t); t.retryMs = RETRY_MIN_MS; });
   tiles.forEach(t => {
     if (t.visible) queueStart(t);
     else t.start(); // "paused" state right away; starts once the tile comes on screen
+  });
+}
+
+function renderPlayBtn() {
+  // The label says what a click does, so no aria-pressed (it would contradict the label)
+  $playBtn.dataset.act = userPaused ? 'play' : 'pause';
+  $playBtn.textContent = tr(userPaused ? 'playAll' : 'pauseAll');
+  $playBtn.title = tr(userPaused ? 'playAllTitle' : 'pauseAllTitle');
+}
+/** "Pause" / "Play": players stay in place with their last frame, and resume at the live edge. */
+function setUserPaused(on) {
+  userPaused = on;
+  renderPlayBtn();
+  tiles.forEach(t => {
+    if (on) t.cancelRetry();
+    t.setVisible(shouldBeVisible(t));
+    t.refreshIdleMsg(); // e.g. "off screen" → "paused"
   });
 }
 
@@ -105,8 +126,8 @@ function toggleFocus(tile, restore = true) {
       prev.focusBtn.focus({ preventScroll: true });
     }
   }
-  // Intentional: leaving zoom starts every tile, including the ones off screen
-  tiles.forEach(t => t.setVisible(!focused || t === focused));
+  // Intentional: leaving zoom starts every tile, including the ones off screen (unless "Pause" is on)
+  tiles.forEach(t => t.setVisible(!userPaused && (!focused || t === focused)));
 }
 const $infoDlg = document.getElementById('infoDialog');
 // Escape with a dialog open closes only the dialog, not zoom
@@ -120,7 +141,7 @@ const io = new IntersectionObserver(entries => {
   entries.forEach(en => {
     const t = tiles.find(x => x.el === en.target);
     if (!t) return; // tile was just disabled in the camera dialog
-    t.setVisible(en.isIntersecting && !pausedByTab());
+    t.setVisible(en.isIntersecting && !pausedByPage());
   });
 }, { rootMargin: '200px' });
 document.addEventListener('visibilitychange', () => tiles.forEach(tile => {
@@ -207,6 +228,7 @@ function applyLang() {
   $langBtn.lang = other;
   $langBtn.title = I18N[other].langSwitch;
   for (const tile of tileById.values()) tile.relabel();
+  renderPlayBtn();
   updateCounts();
   lastSummary = '';
   updateSummary();
@@ -225,7 +247,12 @@ $cols.addEventListener('change', () => { $grid.dataset.cols = $cols.value; saveP
 $mode.addEventListener('change', () => { savePrefs(); startAll(); });
 // Changed only while the tab is visible, so it takes effect at the next switch to the background
 $bg.addEventListener('change', () => { savePrefs(); applyBgAudio(); });
-document.getElementById('reload').addEventListener('click', startAll);
+$playBtn.addEventListener('click', () => setUserPaused(!userPaused));
+document.getElementById('reload').addEventListener('click', () => {
+  userPaused = false; // reloading means playing again
+  renderPlayBtn();
+  startAll();
+});
 
 $grid.dataset.cols = $cols.value;
 applyLang();
