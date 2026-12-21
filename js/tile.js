@@ -1,7 +1,7 @@
 // One tile = one camera: the player (hls.js, native HLS or iframe), its state, timers and retries.
 // Also the start queue that spreads stream starts over time.
 import { STREAM_BASE, PAGE_BASE, HLS_CONFIG, RETRY_MIN_MS, RETRY_MAX_MS, RETRY_JITTER, START_STAGGER_MS,
-  STALL_MIN_MS, ENDED_CHECK_MS } from './config.js';
+  STALL_MIN_MS, ENDED_CHECK_MS, BG_VOLUME, LIVE_CATCH_UP_S } from './config.js';
 import { tr, camName } from './i18n.js';
 
 // hls.js is loaded as a classic <script> (with SRI) before the modules, so it is a global here
@@ -16,13 +16,15 @@ const nativeHls = document.createElement('video').canPlayType('application/vnd.a
  */
 export const tileHooks = {
   iframeMode: () => false,        // "iframe" picked in the Mode select
+  playInBackground: () => false,  // "keep playing" picked in the Background tab select
+  canUnmute: () => false,         // the user has interacted with the page, so unmuted playback is allowed
   isFocused: _tile => false,      // the tile is the zoomed one
   toggleFocus: _tile => {},
   onStateChange: () => {},        // e.g. refresh the "live: x / y" summary
 };
 
 // Tile messages are passed as functions, so a language switch can render them again
-export const idleMsg = () => tr(document.hidden ? 'idleBg' : 'idleOff');
+export const idleMsg = () => tr(document.hidden && !tileHooks.playInBackground() ? 'idleBg' : 'idleOff');
 const clock = at => new Date(at).toLocaleTimeString(tr('locale'), { hour: '2-digit', minute: '2-digit' });
 
 // Start queue: one start every START_STAGGER_MS so 19 streams don't open at the same moment.
@@ -143,6 +145,7 @@ export class CameraTile {
     const live = () => gen === this.gen;
     const v = document.createElement('video');
     Object.assign(v, { muted: true, autoplay: true, playsInline: true, controls: false });
+    this.applyBgAudio(v);
     v.setAttribute('aria-label', tr('liveView', camName(this.cam)));
     v.addEventListener('playing', () => {
       if (!live()) return;
@@ -266,9 +269,31 @@ export class CameraTile {
     }
   }
 
+  /**
+   * "Background tab: keep playing". Chrome pauses a muted video as soon as the tab is hidden, and pauses a live
+   * (MSE) stream again right after play() (checked on Chrome 158). An unmuted video at a volume nobody can hear
+   * keeps playing. Unmuting needs a click or key press on the page first (autoplay policy), so until then the
+   * video stays muted and the browser may pause it in the background.
+   */
+  applyBgAudio(v = this.media) {
+    if (v?.tagName !== 'VIDEO') return;
+    const on = tileHooks.playInBackground() && tileHooks.canUnmute();
+    v.volume = on ? BG_VOLUME : 1;
+    v.muted = !on;
+  }
+
+  /** Back from a background tab: play again if the browser paused us, and jump to the live edge if we fell behind. */
+  onTabVisible() {
+    const v = this.media;
+    if (!this.visible || v?.tagName !== 'VIDEO' || !this.hls || !this.manifestReady) return;
+    const edge = this.hls.liveSyncPosition;
+    if (Number.isFinite(edge) && edge - v.currentTime > LIVE_CATCH_UP_S) v.currentTime = edge;
+    if (v.paused) v.play().catch(() => {});
+  }
+
   isBusy() { return !!(this.media || this.queued || this.retryTimer || this.endedTimer); }
 
-  /** Tile off screen or tab in background: stop downloading and decoding. */
+  /** Tile off screen, or tab in background with "Background tab: pause": stop downloading and decoding. */
   setVisible(visible) {
     if (this.visible === visible) return;
     this.visible = visible;

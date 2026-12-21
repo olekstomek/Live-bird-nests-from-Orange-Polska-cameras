@@ -11,6 +11,7 @@ const $grid = document.getElementById('grid');
 const $summary = document.getElementById('summary');
 const $cols = document.getElementById('cols');
 const $mode = document.getElementById('mode');
+const $bg = document.getElementById('bg');
 
 // Preferences: a corrupted or blocked localStorage must not break the page
 let prefs = {};
@@ -18,6 +19,7 @@ try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY)) || {}; } catch { prefs
 const hasOption = (select, v) => [...select.options].some(o => o.value === v);
 $cols.value = hasOption($cols, prefs.cols) ? prefs.cols : 'auto';
 $mode.value = hasOption($mode, prefs.mode) ? prefs.mode : 'hls';
+$bg.value = hasOption($bg, prefs.bg) ? prefs.bg : 'pause';
 // Only an explicit choice of language is saved (see browserLang in i18n.js)
 let userLang = LANGS.includes(prefs.lang) ? prefs.lang : null;
 setLang(userLang || browserLang());
@@ -26,16 +28,24 @@ setSel(loadSelection(prefs));
 const savePrefs = () => {
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify({
-      cols: $cols.value, mode: $mode.value, order: sel.order, off: [...sel.off], lang: userLang ?? undefined,
+      cols: $cols.value, mode: $mode.value, bg: $bg.value, order: sel.order, off: [...sel.off], lang: userLang ?? undefined,
     }));
   } catch { /* not saved */ }
 };
 
 // ---------------------------------------------------------------------------
 // A tile exists for every camera, but only the selected ones are in the grid and handled (the tiles array, in grid order)
+// Fallback for browsers without navigator.userActivation
+let interacted = false;
+const applyBgAudio = () => tiles.forEach(t => t.applyBgAudio());
+for (const type of ['pointerdown', 'keydown']) {
+  addEventListener(type, () => { interacted = true; applyBgAudio(); }, { once: true, capture: true });
+}
 let focused = null;   // the zoomed tile (set before the tiles are created: relabel() reads it)
 Object.assign(tileHooks, {
   iframeMode: () => $mode.value === 'iframe',
+  playInBackground: () => $bg.value === 'play',
+  canUnmute: () => navigator.userActivation?.hasBeenActive ?? interacted,
   isFocused: tile => focused === tile,
   toggleFocus: tile => toggleFocus(tile),
   onStateChange: () => updateSummary(),
@@ -61,7 +71,9 @@ const onScreen = t => {
   const r = t.el.getBoundingClientRect();
   return r.bottom > -200 && r.top < innerHeight + 200 && r.height > 0;
 };
-const shouldBeVisible = t => !document.hidden && (focused ? t === focused : onScreen(t));
+// A background tab pauses everything, unless "Background tab: keep playing" is picked
+const pausedByTab = () => document.hidden && $bg.value === 'pause';
+const shouldBeVisible = t => !pausedByTab() && (focused ? t === focused : onScreen(t));
 
 function startAll() {
   tiles.forEach(t => { t.stop(); t.visible = shouldBeVisible(t); t.retryMs = RETRY_MIN_MS; });
@@ -105,12 +117,13 @@ const io = new IntersectionObserver(entries => {
   entries.forEach(en => {
     const t = tiles.find(x => x.el === en.target);
     if (!t) return; // tile was just disabled in the camera dialog
-    t.setVisible(en.isIntersecting && !document.hidden);
+    t.setVisible(en.isIntersecting && !pausedByTab());
   });
 }, { rootMargin: '200px' });
 document.addEventListener('visibilitychange', () => tiles.forEach(tile => {
   tile.setVisible(shouldBeVisible(tile));
   if (tile.el.dataset.state === 'idle') tile.setState('idle', idleMsg); // e.g. "background tab" → "off screen"
+  if (!document.hidden) tile.onTabVisible();
 }));
 
 // ---------------------------------------------------------------------------
@@ -198,6 +211,8 @@ $langBtn.addEventListener('click', () => {
 // ---------------------------------------------------------------------------
 $cols.addEventListener('change', () => { $grid.dataset.cols = $cols.value; savePrefs(); });
 $mode.addEventListener('change', () => { savePrefs(); startAll(); });
+// Changed only while the tab is visible, so it takes effect at the next switch to the background
+$bg.addEventListener('change', () => { savePrefs(); applyBgAudio(); });
 document.getElementById('reload').addEventListener('click', startAll);
 
 $grid.dataset.cols = $cols.value;

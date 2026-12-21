@@ -45,6 +45,8 @@ export const RETRY_JITTER = 0.2;              // retry delay ±20%
 export const START_STAGGER_MS = 250;
 export const STALL_MIN_MS = 30_000;            // watchdog: this long without progress = stream is stuck (at least 3 × segment duration)
 export const ENDED_CHECK_MS = 10 * 60_000;     // an ended stream is rechecked rarely, with a plain fetch of the playlist
+export const BG_VOLUME = 0.0001;               // "Background tab: keep playing": unmuted at -80 dB, inaudible (see applyBgAudio)
+export const LIVE_CATCH_UP_S = 15;             // back in the tab: this far (s) behind the live edge = jump to the edge
 export const SUMMARY_ANNOUNCE_MS = 2000;       // the summary is announced to screen readers after this much quiet
 export const PREFS_KEY = 'multiCamPrefs';
 

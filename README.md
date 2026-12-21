@@ -13,7 +13,7 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 - A grid of cameras, played straight from HLS (`.m3u8`) with [hls.js](https://github.com/video-dev/hls.js), or in iframe mode through the player.syntion.pl pages.
 - A "Cameras" dialog: pick cameras and set their order (arrow buttons or mouse drag and drop).
 - Zoom into a single camera, choose the number of columns.
-- Streams that are off screen or in a background tab are paused, ended streams are checked rarely, and errors are retried with a growing delay.
+- Streams that are off screen are paused; in a background tab too, unless *Background tab: keep playing* is picked, ended streams are checked rarely, and errors are retried with a growing delay.
 - An "Info" dialog with the story of the cameras and its sources (the Orange press office blog).
 - Settings are stored only in the browser (`localStorage`, key `multiCamPrefs`).
 
@@ -112,7 +112,7 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 - Siatka z kamerami, odtwarzanymi bezpośrednio z HLS (`.m3u8`) przez [hls.js](https://github.com/video-dev/hls.js) albo w trybie iframe przez strony player.syntion.pl.
 - Okno „Kamery”: wybór kamer i ich kolejność (strzałki albo przeciąganie myszą).
 - Powiększenie jednej kamery, wybór liczby kolumn.
-- Strumienie spoza ekranu i w karcie w tle są wstrzymywane, zakończone transmisje są sprawdzane rzadko, a błędy ponawiane z rosnącym odstępem.
+- Strumienie spoza ekranu są wstrzymywane; w karcie w tle także, chyba że wybrano *W tle karty: graj dalej*, zakończone transmisje są sprawdzane rzadko, a błędy ponawiane z rosnącym odstępem.
 - Okno „Info” z historią kamer i źródłami (blog Biura Prasowego Orange).
 - Ustawienia zapisuje tylko przeglądarka (`localStorage`, klucz `multiCamPrefs`).
 
