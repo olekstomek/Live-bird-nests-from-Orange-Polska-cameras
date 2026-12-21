@@ -316,6 +316,60 @@ for (const [version, url] of Object.entries(PAGES)) {
       expect(problems).toEqual([]);
     });
 
+    test('the wake lock is released 30 s after the last stream stops, not at once', async ({ page }) => {
+      const problems = await watchProblems(page);
+      await stubWakeLock(page);
+      let ended = false;   // switched on below: every playlist gets ENDLIST, so every tile ends
+      const playlist = livePlaylist(5);
+      await page.route(/^https:\/\/[^/]+\.cache\.orange\.pl\//, route => {
+        const isTs = route.request().url().endsWith('.ts');
+        return route.fulfill({
+          status: 200,
+          headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': isTs ? 'video/mp2t' : 'application/vnd.apple.mpegurl' },
+          body: isTs ? SEGMENT : playlist + (ended ? '#EXT-X-ENDLIST\n' : ''),
+        });
+      });
+      await page.goto(url);
+      await expect(tiles(page).first()).toHaveAttribute('data-state', 'live');
+      await expect.poll(() => wakeLog(page)).toEqual({ requests: 1, active: 1 });
+      await page.clock.install();
+      ended = true;
+      const liveCount = () => page.evaluate(() =>
+        [...document.querySelectorAll('#grid > .tile')].filter(t => t.dataset.state === 'live').length);
+      await expect.poll(async () => { await page.clock.runFor(2_000); return liveCount(); }).toBe(0);
+      // Nothing plays, but the lock is kept for a while (a short rebuffer must not turn the screen off)
+      expect(await wakeLog(page)).toEqual({ requests: 1, active: 1 });
+      await page.clock.runFor(31_000);
+      await expect.poll(() => wakeLog(page)).toEqual({ requests: 1, active: 0 });
+      expect(problems).toEqual([]);
+    });
+
+    test('a lock the browser released before it was handed over is not kept', async ({ page }) => {
+      const problems = await watchProblems(page);
+      await stubWakeLock(page);
+      // The first request resolves with a lock that is already released (the tab was hidden while it waited)
+      await page.addInitScript(() => {
+        const request = navigator.wakeLock.request;
+        let first = true;
+        navigator.wakeLock.request = async type => {
+          const s = await request(type);
+          if (first) { first = false; await s.release(); }
+          return s;
+        };
+      });
+      await mockLiveStreams(page);
+      await page.goto(url);
+      await expect(tiles(page).first()).toHaveAttribute('data-state', 'live');
+      await expect.poll(() => wakeLog(page).then(l => l.requests)).toBeGreaterThanOrEqual(1);
+      // The page asks again (on the next tile change, or at the latest when the tab is back in front);
+      // had it kept the dead lock, it would never ask again
+      await setTabHidden(page, true);
+      await setTabHidden(page, false);
+      await expect.poll(() => wakeLog(page).then(l => l.active)).toBe(1);
+      expect((await wakeLog(page)).requests).toBeGreaterThanOrEqual(2);
+      expect(problems).toEqual([]);
+    });
+
     test('no wake lock when nothing plays, and no error without the API', async ({ page }) => {
       const problems = await watchProblems(page);
       await stubWakeLock(page);

@@ -34,6 +34,9 @@ async function syncWakeLock() {
   try {
     if (wakeWanted && !wakeSentinel && document.visibilityState === 'visible') {
       const s = await navigator.wakeLock.request('screen');
+      // The tab went to the background while we waited, and the browser has already released the lock:
+      // keep nothing, the next visibilitychange asks again
+      if (s.released) return;
       // Released by us or by the browser (tab hidden, battery saver): forget it
       s.addEventListener('release', () => { if (wakeSentinel === s) wakeSentinel = null; });
       wakeSentinel = s;

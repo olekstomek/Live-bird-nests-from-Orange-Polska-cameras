@@ -7,7 +7,7 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-UehX562KRY9e3i/IzKMUDlcdp+wZA3TX+rz6Lm7sSSE='; style-src 'self' 'sha256-SmXXf0FVWXct7PEoajQ/C1JSD2kBoz/kExZM5vYVW6E='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-g4viD5j1AlQ8GVtdzwAgYZrL5/lgT/f0cjqtnx+bL9w='; style-src 'self' 'sha256-SmXXf0FVWXct7PEoajQ/C1JSD2kBoz/kExZM5vYVW6E='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <style>
@@ -1148,6 +1148,9 @@
       try {
         if (wakeWanted && !wakeSentinel && document.visibilityState === 'visible') {
           const s = await navigator.wakeLock.request('screen');
+          // The tab went to the background while we waited, and the browser has already released the lock:
+          // keep nothing, the next visibilitychange asks again
+          if (s.released) return;
           // Released by us or by the browser (tab hidden, battery saver): forget it
           s.addEventListener('release', () => { if (wakeSentinel === s) wakeSentinel = null; });
           wakeSentinel = s;
