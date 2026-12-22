@@ -56,7 +56,7 @@
     <form method="dialog" class="cam-dlg">
       <h2 id="camDlgTitle" data-i18n="dlgTitle">Wybór i kolejność kamer</h2>
       <p class="hint" data-i18n="dlgHint">Transmitowane są tylko zaznaczone kamery, w tej kolejności: w siatce od lewej do prawej, potem kolejny wiersz.
-        Nowo zaznaczona kamera trafia na koniec. Kolejność zmienisz strzałkami albo przeciągając wiersz myszą. Zmiany działają od razu i są zapamiętywane w tej przeglądarce.</p>
+        Nowo zaznaczona kamera trafia na koniec. Kolejność zmienisz strzałkami albo przeciągając wiersz myszą. Zmiany działają od razu.</p>
       <div class="cam-tools">
         <button type="button" data-act="all" data-i18n="all">Zaznacz wszystkie</button>
         <button type="button" data-act="none" data-i18n="none">Odznacz wszystkie</button>
@@ -65,7 +65,11 @@
       </div>
       <p class="sr-only" id="camLive" aria-live="polite"></p>
       <div class="cam-list" id="camList"></div>
-      <div class="cam-foot"><button value="close" data-i18n="done">Gotowe</button></div>
+      <div class="cam-foot">
+        <label data-i18n-title="rememberTitle" title="Zapisuje wybór i kolejność kamer w tej przeglądarce. Bez tego następna wizyta zacznie się od wszystkich kamer w domyślnej kolejności.">
+          <input type="checkbox" id="remember"><span data-i18n="remember">Zapamiętaj wybór na następną wizytę</span></label>
+        <button value="close" data-i18n="done">Gotowe</button>
+      </div>
     </form>
   </dialog>
 

@@ -92,7 +92,7 @@ document.querySelector('.cam-tools').addEventListener('click', e => {
   if (act === 'all') { sel.off.clear(); msg = tr('allMsg', camById.size); }
   else if (act === 'none') { sel.off = new Set(sel.order); msg = tr('noneMsg'); } // order is kept, so "select all" restores it
   else if (act === 'reset') {
-    // The custom order is lost for good (it is saved right away), so ask first
+    // The custom order is lost for good (it applies, and is saved, right away), so ask first
     if (isDefault() || !confirm(tr('resetConfirm'))) return;
     setSel(defaultSelection());
     msg = tr('resetMsg');

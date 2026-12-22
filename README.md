@@ -11,7 +11,8 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 ## Features
 
 - A grid of cameras, played straight from HLS (`.m3u8`) with [hls.js](https://github.com/video-dev/hls.js), or in iframe mode through the player.syntion.pl pages.
-- A "Cameras" dialog: pick cameras and set their order (arrow buttons or mouse drag and drop).
+- A "Cameras" dialog: pick cameras and set their order (arrow buttons or mouse drag and drop). *Remember for the next visit* (on by default) saves them in the browser; switched off, every visit starts with all the cameras in the default order.
+- The counter at the top: how many cameras are live / how many are selected (how many there are in total).
 - Zoom into a single camera, choose the number of columns.
 - Streams that are off screen are paused, ended streams are checked rarely, and errors are retried with a growing delay.
 - *Pause* / *Play*: stops every stream and its download without reloading the page (the last frame stays), then resumes from the current live moment. In iframe mode the players are removed and loaded again.
@@ -116,7 +117,8 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 ## Co potrafi
 
 - Siatka z kamerami, odtwarzanymi bezpośrednio z HLS (`.m3u8`) przez [hls.js](https://github.com/video-dev/hls.js) albo w trybie iframe przez strony player.syntion.pl.
-- Okno „Kamery”: wybór kamer i ich kolejność (strzałki albo przeciąganie myszą).
+- Okno „Kamery”: wybór kamer i ich kolejność (strzałki albo przeciąganie myszą). *Zapamiętaj wybór na następną wizytę* (domyślnie włączone) zapisuje je w przeglądarce; po wyłączeniu każda wizyta zaczyna się od wszystkich kamer w domyślnej kolejności.
+- Licznik u góry: ile kamer nadaje na żywo / ile jest wybranych (ile jest wszystkich).
 - Powiększenie jednej kamery, wybór liczby kolumn.
 - Strumienie spoza ekranu są wstrzymywane, zakończone transmisje są sprawdzane rzadko, a błędy ponawiane z rosnącym odstępem.
 - *Pauza* / *Wznów*: zatrzymuje wszystkie strumienie i ich pobieranie bez przeładowania strony (zostaje ostatnia klatka), a potem wznawia od bieżącego momentu na żywo. W trybie iframe odtwarzacze są usuwane i ładowane od nowa.

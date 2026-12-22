@@ -26,7 +26,9 @@ export const I18N = {
     dlgTitle: 'Wybór i kolejność kamer',
     dlgHint: 'Transmitowane są tylko zaznaczone kamery, w tej kolejności: w siatce od lewej do prawej, potem kolejny wiersz. '
       + 'Nowo zaznaczona kamera trafia na koniec. Kolejność zmienisz strzałkami albo przeciągając wiersz myszą. '
-      + 'Zmiany działają od razu i są zapamiętywane w tej przeglądarce.',
+      + 'Zmiany działają od razu.',
+    remember: 'Zapamiętaj wybór na następną wizytę',
+    rememberTitle: 'Zapisuje wybór i kolejność kamer w tej przeglądarce. Bez tego następna wizyta zacznie się od wszystkich kamer w domyślnej kolejności.',
     all: 'Zaznacz wszystkie', none: 'Odznacz wszystkie', reset: 'Domyślne',
     resetTitle: 'Wszystkie kamery w kolejności z konfiguracji', done: 'Gotowe',
     onTitle: 'Wybrane (w kolejności w siatce)', offTitle: 'Niewybrane (zaznacz, żeby dodać na koniec)',
@@ -39,7 +41,7 @@ export const I18N = {
     allMsg: all => `Zaznaczono wszystkie: ${all}`, noneMsg: 'Odznaczono wszystkie',
     resetConfirm: 'Przywrócić wszystkie kamery w domyślnej kolejności? Obecna kolejność zostanie utracona.',
     resetMsg: 'Przywrócono domyślne: wszystkie kamery w kolejności z konfiguracji',
-    summary: (live, n) => `na żywo: ${live} / ${n}`,
+    summary: (live, n, all) => `na żywo: ${live} / ${n} (wszystkich ${all})`,
     summaryIframe: n => `, w iframe (stan nieznany): ${n}`,
     zoomTitle: 'Powiększ / wróć', zoom: n => `Powiększ: ${n}`, unzoom: n => `Wróć do siatki: ${n}`,
     source: 'źródło', sourceTitle: 'Otwórz źródło', sourceAria: n => `Źródło: ${n} (nowa karta)`,
@@ -76,7 +78,9 @@ export const I18N = {
     dlgTitle: 'Camera selection and order',
     dlgHint: 'Only the selected cameras are streamed, in this order: left to right in the grid, then the next row. '
       + 'A newly selected camera goes to the end. Change the order with the arrows or by dragging a row with the mouse. '
-      + 'Changes apply at once and are remembered in this browser.',
+      + 'Changes apply at once.',
+    remember: 'Remember for the next visit',
+    rememberTitle: 'Saves the camera selection and order in this browser. Without it, the next visit starts with all cameras in the default order.',
     all: 'Select all', none: 'Deselect all', reset: 'Default',
     resetTitle: 'All cameras in the configured order', done: 'Done',
     onTitle: 'Selected (in grid order)', offTitle: 'Not selected (tick to add at the end)',
@@ -89,7 +93,7 @@ export const I18N = {
     allMsg: all => `All selected: ${all}`, noneMsg: 'All deselected',
     resetConfirm: 'Restore all cameras in the default order? The current order will be lost.',
     resetMsg: 'Defaults restored: all cameras in the configured order',
-    summary: (live, n) => `live: ${live} / ${n}`,
+    summary: (live, n, all) => `live: ${live} / ${n} (${all} in total)`,
     summaryIframe: n => `, in iframe (state unknown): ${n}`,
     zoomTitle: 'Zoom in / back', zoom: n => `Zoom in: ${n}`, unzoom: n => `Back to grid: ${n}`,
     source: 'source', sourceTitle: 'Open the source', sourceAria: n => `Source: ${n} (new tab)`,
