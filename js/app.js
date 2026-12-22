@@ -252,6 +252,11 @@ $mode.addEventListener('change', () => { savePrefs(); startAll(); });
 // Changed only while the tab is visible, so it takes effect at the next switch to the background
 $bg.addEventListener('change', () => { savePrefs(); applyBgAudio(); });
 $remember.addEventListener('change', savePrefs);
+// Switched in another tab: follow it, otherwise the next save here would silently undo that choice
+addEventListener('storage', e => {
+  if (e.key !== PREFS_KEY) return;
+  try { $remember.checked = JSON.parse(e.newValue)?.remember !== false; } catch { /* keep the current state */ }
+});
 $playBtn.addEventListener('click', () => setUserPaused(!userPaused));
 document.getElementById('reload').addEventListener('click', () => {
   userPaused = false; // reloading means playing again

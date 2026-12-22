@@ -211,6 +211,27 @@ for (const [version, url] of Object.entries(PAGES)) {
       await expect(remember).toBeChecked();
     });
 
+    test('"Remember for the next visit" is described, and switching it off is followed by other open tabs', async ({ page, context }) => {
+      const other = await context.newPage();
+      for (const p of [page, other]) {
+        await mockStreams(p);
+        await p.goto(url);
+      }
+      await page.locator('#camsBtn').click();
+      await expect(page.locator('#rememberHint')).toBeVisible();
+      await expect(page.locator('#remember')).toHaveAccessibleDescription(/^Without it, a reload or the next visit brings back all cameras/);
+
+      const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('multiCamPrefs')));
+      await page.locator('#remember').uncheck();
+      await expect(other.locator('#remember')).not.toBeChecked();
+      await other.locator('#cols').selectOption('3');   // a save in the other tab doesn't bring the selection back
+      expect(await saved()).toMatchObject({ remember: false, cols: '3' });
+      expect(await saved()).not.toHaveProperty('order');
+
+      await page.locator('#remember').check();
+      await expect(other.locator('#remember')).toBeChecked();
+    });
+
     test('a corrupted localStorage does not break the page', async ({ page }) => {
       await mockStreams(page);
       await page.addInitScript(() => localStorage.setItem('multiCamPrefs', '{not json'));

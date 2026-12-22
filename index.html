@@ -66,9 +66,9 @@
       <p class="sr-only" id="camLive" aria-live="polite"></p>
       <div class="cam-list" id="camList"></div>
       <div class="cam-foot">
-        <label data-i18n-title="rememberTitle" title="Zapisuje wybór i kolejność kamer w tej przeglądarce. Bez tego następna wizyta zacznie się od wszystkich kamer w domyślnej kolejności.">
-          <input type="checkbox" id="remember"><span data-i18n="remember">Zapamiętaj wybór na następną wizytę</span></label>
+        <label><input type="checkbox" id="remember" aria-describedby="rememberHint"><span data-i18n="remember">Zapamiętaj wybór na następną wizytę</span></label>
         <button value="close" data-i18n="done">Gotowe</button>
+        <p class="hint" id="rememberHint" data-i18n="rememberHint">Bez tego odświeżenie strony lub następna wizyta przywraca wszystkie kamery w domyślnej kolejności.</p>
       </div>
     </form>
   </dialog>

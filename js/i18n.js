@@ -28,7 +28,7 @@ export const I18N = {
       + 'Nowo zaznaczona kamera trafia na koniec. Kolejność zmienisz strzałkami albo przeciągając wiersz myszą. '
       + 'Zmiany działają od razu.',
     remember: 'Zapamiętaj wybór na następną wizytę',
-    rememberTitle: 'Zapisuje wybór i kolejność kamer w tej przeglądarce. Bez tego następna wizyta zacznie się od wszystkich kamer w domyślnej kolejności.',
+    rememberHint: 'Bez tego odświeżenie strony lub następna wizyta przywraca wszystkie kamery w domyślnej kolejności.',
     all: 'Zaznacz wszystkie', none: 'Odznacz wszystkie', reset: 'Domyślne',
     resetTitle: 'Wszystkie kamery w kolejności z konfiguracji', done: 'Gotowe',
     onTitle: 'Wybrane (w kolejności w siatce)', offTitle: 'Niewybrane (zaznacz, żeby dodać na koniec)',
@@ -80,7 +80,7 @@ export const I18N = {
       + 'A newly selected camera goes to the end. Change the order with the arrows or by dragging a row with the mouse. '
       + 'Changes apply at once.',
     remember: 'Remember for the next visit',
-    rememberTitle: 'Saves the camera selection and order in this browser. Without it, the next visit starts with all cameras in the default order.',
+    rememberHint: 'Without it, a reload or the next visit brings back all cameras in the default order.',
     all: 'Select all', none: 'Deselect all', reset: 'Default',
     resetTitle: 'All cameras in the configured order', done: 'Done',
     onTitle: 'Selected (in grid order)', offTitle: 'Not selected (tick to add at the end)',
