@@ -107,9 +107,34 @@ for (const [version, url] of Object.entries(PAGES)) {
       const msg = await first.locator('.msg').textContent();
       const [, code, seconds] = msg.match(/No signal \((\d+)\)\. Retrying in (\d+) s\./) || [];
       expect(code).toBe('404');
-      // RETRY_MIN_MS = 10 s ± 20%
-      expect(Number(seconds)).toBeGreaterThanOrEqual(8);
+      // RETRY_MIN_MS = 10 s ± 20%; the countdown may have ticked once or twice before the message was read
+      expect(Number(seconds)).toBeGreaterThanOrEqual(6);
       expect(Number(seconds)).toBeLessThanOrEqual(12);
+    });
+
+    test('the retry message counts down, also when the system clock changes, and "Pause" stops it', async ({ page }) => {
+      await mockStreams(page, { [CAMERAS[0].id]: 404 });
+      await page.goto(url);
+      const first = tiles(page).first();
+      await expect(first).toHaveAttribute('data-state', 'error');
+      // Every text the message shows from now on
+      await first.locator('.msg').evaluate(el => {
+        window.seen = [el.textContent];
+        new MutationObserver(() => window.seen.push(el.textContent)).observe(el, { childList: true });
+        // The system clock is set back by a minute
+        const now = Date.now;
+        Date.now = () => now() - 60_000;
+      });
+      await expect.poll(() => page.evaluate(() => window.seen.length)).toBeGreaterThanOrEqual(4);
+      const texts = await page.evaluate(() => window.seen.slice(0, 4));
+      const seconds = texts.map(t => Number(t.match(/^No signal \(404\)\. Retrying in (\d+) s\.$/)?.[1]));
+      expect(seconds).toEqual([0, 1, 2, 3].map(i => seconds[0] - i));
+
+      await page.locator('#playBtn').click();
+      await expect(first).toHaveAttribute('data-state', 'idle');
+      const count = await page.evaluate(() => window.seen.length);
+      await page.waitForTimeout(1500);
+      expect(await page.evaluate(() => window.seen.length)).toBe(count);
     });
 
     test('the summary reaches screen readers once it settles', async ({ page }) => {

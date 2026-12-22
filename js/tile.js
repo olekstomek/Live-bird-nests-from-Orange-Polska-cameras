@@ -72,7 +72,7 @@ export class CameraTile {
     this.media = null;
     this.gen = 0;                // bumped on every stop(): stale events and timers can tell they are outdated
     this.retryMs = RETRY_MIN_MS;
-    this.retryTimer = this.stallTimer = this.endedTimer = null;
+    this.retryTimer = this.countdownTimer = this.stallTimer = this.endedTimer = null;
     this.queued = false;         // waiting in startQueue
     this.stallMs = STALL_MIN_MS;
     this.visible = false;
@@ -254,14 +254,29 @@ export class CameraTile {
     this.stop();
     // ±20% jitter: after a network outage the tiles don't all come back in the same second
     const delay = Math.round(this.retryMs * (1 - RETRY_JITTER + Math.random() * 2 * RETRY_JITTER));
-    const s = Math.round(delay / 1000);
-    this.setState('error', () => tr('retry', reason(), s));
+    const at = performance.now() + delay; // not Date.now(): like setTimeout, it ignores changes of the system clock
+    this.setState('error', () => tr('retry', reason(), Math.max(0, Math.ceil((at - performance.now()) / 1000))));
+    this.countDown(at);
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
+      clearTimeout(this.countdownTimer);
       // Through the start queue, like any other start; an invisible tile just goes idle
       if (this.visible) queueStart(this); else this.start();
     }, delay);
     this.retryMs = Math.min(this.retryMs * 2, RETRY_MAX_MS); // backoff: 10 → 20 → 40 → … → 120 s
+  }
+
+  /**
+   * Render the message again each time the seconds left until `at` (performance.now() time) change. Counted from
+   * the clock, not by decrementing, so it stays right when the browser throttles the timers of a background tab.
+   */
+  countDown(at) {
+    const left = at - performance.now();
+    if (left <= 0) return;
+    this.countdownTimer = setTimeout(() => {
+      this.$msg.textContent = this.msgFn();
+      this.countDown(at);
+    }, Math.ceil(left % 1000) || 1000); // rounded up: setTimeout drops the fraction and would fire just before the change
   }
 
   /** ENDLIST: instead of restarting hls.js every 2 min, fetch just the playlist every 10 min. */
@@ -285,8 +300,8 @@ export class CameraTile {
   stop() {
     this.gen++;
     dequeue(this);
-    clearTimeout(this.retryTimer); clearTimeout(this.endedTimer);
-    this.retryTimer = this.endedTimer = null;
+    clearTimeout(this.retryTimer); clearTimeout(this.countdownTimer); clearTimeout(this.endedTimer);
+    this.retryTimer = this.countdownTimer = this.endedTimer = null;
     this.disarmStall();
     this.manifestReady = false;
     this.mediaRecovered = this.catchUp = false;

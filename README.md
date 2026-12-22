@@ -85,7 +85,7 @@ npx playwright install chromium
 npm test
 ```
 
-The browser tests open both versions of the page in Chromium, with the Orange CDN and player.syntion.pl mocked, so they don't depend on which cameras are on air. They check that the page loads with no JavaScript errors and no CSP violations, the retry after a missing stream, the camera dialog and saved preferences, the language switch, zoom and iframe mode.
+The browser tests open both versions of the page in Chromium, with the Orange CDN and player.syntion.pl mocked, so they don't depend on which cameras are on air. They check that the page loads with no JavaScript errors and no CSP violations, the retry after a missing stream and its countdown, the camera dialog and saved preferences, the language switch, zoom and iframe mode.
 
 The `.github/workflows/ci.yml` workflow runs on every pull request and on pushes to `main`: one job checks that the single-file version is up to date (`--check`), the other runs the browser tests.
 
@@ -172,7 +172,7 @@ npx playwright install chromium
 npm test
 ```
 
-Testy w przeglądarce otwierają obie wersje strony w Chromium, z podstawionym CDN Orange i player.syntion.pl, więc nie zależą od tego, które kamery akurat nadają. Sprawdzają, że strona ładuje się bez błędów JavaScript i bez naruszeń CSP, ponawianie po brakującym strumieniu, okno „Kamery” i zapamiętane ustawienia, przełączanie języka, powiększenie i tryb iframe.
+Testy w przeglądarce otwierają obie wersje strony w Chromium, z podstawionym CDN Orange i player.syntion.pl, więc nie zależą od tego, które kamery akurat nadają. Sprawdzają, że strona ładuje się bez błędów JavaScript i bez naruszeń CSP, ponawianie po brakującym strumieniu i odliczanie do niego, okno „Kamery” i zapamiętane ustawienia, przełączanie języka, powiększenie i tryb iframe.
 
 Workflow `.github/workflows/ci.yml` działa przy każdym PR i pushu do `main`: jedno zadanie sprawdza, czy wersja jednoplikowa jest aktualna (`--check`), drugie uruchamia testy w przeglądarce.
 
