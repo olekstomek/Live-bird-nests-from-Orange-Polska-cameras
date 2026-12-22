@@ -7,7 +7,7 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-0wVEITxyY/tjJOzk+Q4fdZ1tBFAdWG8qWyZF6NBqVnQ='; style-src 'self' 'sha256-ig1xwQL33nLIqtlDlB569yN8aZhZ9YNTcfPCOnDE2M8='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-egkByOgSdDHZ/dufriYIB4x/2EdcJZw/aOBc0Jh8S/k='; style-src 'self' 'sha256-ig1xwQL33nLIqtlDlB569yN8aZhZ9YNTcfPCOnDE2M8='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <style>
@@ -658,8 +658,8 @@
         this.stop();
         // ±20% jitter: after a network outage the tiles don't all come back in the same second
         const delay = Math.round(this.retryMs * (1 - RETRY_JITTER + Math.random() * 2 * RETRY_JITTER));
-        const at = Date.now() + delay;
-        this.setState('error', () => tr('retry', reason(), Math.max(0, Math.ceil((at - Date.now()) / 1000))));
+        const at = performance.now() + delay; // not Date.now(): like setTimeout, it ignores changes of the system clock
+        this.setState('error', () => tr('retry', reason(), Math.max(0, Math.ceil((at - performance.now()) / 1000))));
         this.countDown(at);
         this.retryTimer = setTimeout(() => {
           this.retryTimer = null;
@@ -671,16 +671,16 @@
       }
 
       /**
-       * Render the message again each time the seconds left until `at` change. Counted from the clock, not by
-       * decrementing, so it stays right when the browser throttles the timers of a background tab.
+       * Render the message again each time the seconds left until `at` (performance.now() time) change. Counted from
+       * the clock, not by decrementing, so it stays right when the browser throttles the timers of a background tab.
        */
       countDown(at) {
-        const left = at - Date.now();
+        const left = at - performance.now();
         if (left <= 0) return;
         this.countdownTimer = setTimeout(() => {
           this.$msg.textContent = this.msgFn();
           this.countDown(at);
-        }, left % 1000 || 1000);
+        }, Math.ceil(left % 1000) || 1000); // rounded up: setTimeout drops the fraction and would fire just before the change
       }
 
       /** ENDLIST: instead of restarting hls.js every 2 min, fetch just the playlist every 10 min. */

@@ -254,8 +254,8 @@ export class CameraTile {
     this.stop();
     // ±20% jitter: after a network outage the tiles don't all come back in the same second
     const delay = Math.round(this.retryMs * (1 - RETRY_JITTER + Math.random() * 2 * RETRY_JITTER));
-    const at = Date.now() + delay;
-    this.setState('error', () => tr('retry', reason(), Math.max(0, Math.ceil((at - Date.now()) / 1000))));
+    const at = performance.now() + delay; // not Date.now(): like setTimeout, it ignores changes of the system clock
+    this.setState('error', () => tr('retry', reason(), Math.max(0, Math.ceil((at - performance.now()) / 1000))));
     this.countDown(at);
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
@@ -267,16 +267,16 @@ export class CameraTile {
   }
 
   /**
-   * Render the message again each time the seconds left until `at` change. Counted from the clock, not by
-   * decrementing, so it stays right when the browser throttles the timers of a background tab.
+   * Render the message again each time the seconds left until `at` (performance.now() time) change. Counted from
+   * the clock, not by decrementing, so it stays right when the browser throttles the timers of a background tab.
    */
   countDown(at) {
-    const left = at - Date.now();
+    const left = at - performance.now();
     if (left <= 0) return;
     this.countdownTimer = setTimeout(() => {
       this.$msg.textContent = this.msgFn();
       this.countDown(at);
-    }, left % 1000 || 1000);
+    }, Math.ceil(left % 1000) || 1000); // rounded up: setTimeout drops the fraction and would fire just before the change
   }
 
   /** ENDLIST: instead of restarting hls.js every 2 min, fetch just the playlist every 10 min. */

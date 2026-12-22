@@ -112,7 +112,7 @@ for (const [version, url] of Object.entries(PAGES)) {
       expect(Number(seconds)).toBeLessThanOrEqual(12);
     });
 
-    test('the retry message counts down, and "Pause" stops it', async ({ page }) => {
+    test('the retry message counts down, also when the system clock changes, and "Pause" stops it', async ({ page }) => {
       await mockStreams(page, { [CAMERAS[0].id]: 404 });
       await page.goto(url);
       const first = tiles(page).first();
@@ -121,6 +121,9 @@ for (const [version, url] of Object.entries(PAGES)) {
       await first.locator('.msg').evaluate(el => {
         window.seen = [el.textContent];
         new MutationObserver(() => window.seen.push(el.textContent)).observe(el, { childList: true });
+        // The system clock is set back by a minute
+        const now = Date.now;
+        Date.now = () => now() - 60_000;
       });
       await expect.poll(() => page.evaluate(() => window.seen.length)).toBeGreaterThanOrEqual(4);
       const texts = await page.evaluate(() => window.seen.slice(0, 4));
