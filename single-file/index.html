@@ -7,7 +7,7 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-xDvAQDjo4m1y18KVa+9aqnKf0+V6XE7ntLqLeCqGeAE='; style-src 'self' 'sha256-6zz38IwtY25cXgulz5zVrkso2UpKLZovY4lvpi7mX7E='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-0wVEITxyY/tjJOzk+Q4fdZ1tBFAdWG8qWyZF6NBqVnQ='; style-src 'self' 'sha256-ig1xwQL33nLIqtlDlB569yN8aZhZ9YNTcfPCOnDE2M8='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <style>
@@ -96,6 +96,7 @@
     .tile .msg {
       position: absolute; inset: auto 0 0 0; padding: 6px 8px; font-size: 12px; color: var(--muted);
       background: linear-gradient(transparent, rgba(0,0,0,.75));
+      font-variant-numeric: tabular-nums; /* the retry countdown doesn't shift the text */
     }
     .tile[data-state="live"] .msg, .tile[data-state="unknown"] .msg, .tile .msg:empty { display: none; }
 
@@ -475,7 +476,7 @@
         this.media = null;
         this.gen = 0;                // bumped on every stop(): stale events and timers can tell they are outdated
         this.retryMs = RETRY_MIN_MS;
-        this.retryTimer = this.stallTimer = this.endedTimer = null;
+        this.retryTimer = this.countdownTimer = this.stallTimer = this.endedTimer = null;
         this.queued = false;         // waiting in startQueue
         this.stallMs = STALL_MIN_MS;
         this.visible = false;
@@ -657,14 +658,29 @@
         this.stop();
         // ±20% jitter: after a network outage the tiles don't all come back in the same second
         const delay = Math.round(this.retryMs * (1 - RETRY_JITTER + Math.random() * 2 * RETRY_JITTER));
-        const s = Math.round(delay / 1000);
-        this.setState('error', () => tr('retry', reason(), s));
+        const at = Date.now() + delay;
+        this.setState('error', () => tr('retry', reason(), Math.max(0, Math.ceil((at - Date.now()) / 1000))));
+        this.countDown(at);
         this.retryTimer = setTimeout(() => {
           this.retryTimer = null;
+          clearTimeout(this.countdownTimer);
           // Through the start queue, like any other start; an invisible tile just goes idle
           if (this.visible) queueStart(this); else this.start();
         }, delay);
         this.retryMs = Math.min(this.retryMs * 2, RETRY_MAX_MS); // backoff: 10 → 20 → 40 → … → 120 s
+      }
+
+      /**
+       * Render the message again each time the seconds left until `at` change. Counted from the clock, not by
+       * decrementing, so it stays right when the browser throttles the timers of a background tab.
+       */
+      countDown(at) {
+        const left = at - Date.now();
+        if (left <= 0) return;
+        this.countdownTimer = setTimeout(() => {
+          this.$msg.textContent = this.msgFn();
+          this.countDown(at);
+        }, left % 1000 || 1000);
       }
 
       /** ENDLIST: instead of restarting hls.js every 2 min, fetch just the playlist every 10 min. */
@@ -688,8 +704,8 @@
       stop() {
         this.gen++;
         dequeue(this);
-        clearTimeout(this.retryTimer); clearTimeout(this.endedTimer);
-        this.retryTimer = this.endedTimer = null;
+        clearTimeout(this.retryTimer); clearTimeout(this.countdownTimer); clearTimeout(this.endedTimer);
+        this.retryTimer = this.countdownTimer = this.endedTimer = null;
         this.disarmStall();
         this.manifestReady = false;
         this.mediaRecovered = this.catchUp = false;
