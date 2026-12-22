@@ -25,12 +25,16 @@ $bg.value = hasOption($bg, prefs.bg) ? prefs.bg : 'pause';
 // Only an explicit choice of language is saved (see browserLang in i18n.js)
 let userLang = LANGS.includes(prefs.lang) ? prefs.lang : null;
 setLang(userLang || browserLang());
-setSel(loadSelection(prefs));
+// On unless switched off in the camera dialog. Off = the selection lasts for this visit only
+const $remember = document.getElementById('remember');
+$remember.checked = prefs.remember !== false;
+setSel(loadSelection($remember.checked ? prefs : {}));
 
 const savePrefs = () => {
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify({
-      cols: $cols.value, mode: $mode.value, bg: $bg.value, order: sel.order, off: [...sel.off], lang: userLang ?? undefined,
+      cols: $cols.value, mode: $mode.value, bg: $bg.value, lang: userLang ?? undefined,
+      ...($remember.checked ? { order: sel.order, off: [...sel.off] } : { remember: false }),
     }));
   } catch { /* not saved */ }
 };
@@ -64,7 +68,7 @@ function updateSummary() {
   const iframes = tiles.filter(t => t.el.dataset.state === 'unknown').length;
   // Keep the screen on while anything plays (an iframe player counts: we can't see inside it)
   setScreenAwake(live + iframes > 0);
-  const text = tr('summary', live, tiles.length) + (iframes ? tr('summaryIframe', iframes) : '');
+  const text = tr('summary', live, tiles.length, camById.size) + (iframes ? tr('summaryIframe', iframes) : '');
   if (text === lastSummary) return;
   $summary.textContent = lastSummary = text;
   // The live region is updated only once the count has been stable for a while, so a screen reader
@@ -247,6 +251,12 @@ $cols.addEventListener('change', () => { $grid.dataset.cols = $cols.value; saveP
 $mode.addEventListener('change', () => { savePrefs(); startAll(); });
 // Changed only while the tab is visible, so it takes effect at the next switch to the background
 $bg.addEventListener('change', () => { savePrefs(); applyBgAudio(); });
+$remember.addEventListener('change', savePrefs);
+// Switched in another tab: follow it, otherwise the next save here would silently undo that choice
+addEventListener('storage', e => {
+  if (e.key !== PREFS_KEY) return;
+  try { $remember.checked = JSON.parse(e.newValue)?.remember !== false; } catch { /* keep the current state */ }
+});
 $playBtn.addEventListener('click', () => setUserPaused(!userPaused));
 document.getElementById('reload').addEventListener('click', () => {
   userPaused = false; // reloading means playing again

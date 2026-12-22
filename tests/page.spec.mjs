@@ -140,8 +140,8 @@ for (const [version, url] of Object.entries(PAGES)) {
     test('the summary reaches screen readers once it settles', async ({ page }) => {
       await mockStreams(page);
       await page.goto(url);
-      await expect(page.locator('#summary')).toHaveText(`live: 0 / ${CAMERAS.length}`);
-      await expect(page.locator('#summaryLive')).toHaveText(`live: 0 / ${CAMERAS.length}`, { timeout: 5000 });
+      await expect(page.locator('#summary')).toHaveText(`live: 0 / ${CAMERAS.length} (${CAMERAS.length} in total)`);
+      await expect(page.locator('#summaryLive')).toHaveText(`live: 0 / ${CAMERAS.length} (${CAMERAS.length} in total)`, { timeout: 5000 });
     });
 
     test('camera selection and order are remembered', async ({ page }) => {
@@ -172,6 +172,64 @@ for (const [version, url] of Object.entries(PAGES)) {
       await expect(tiles(page)).toHaveCount(CAMERAS.length);
       await expect(tiles(page).nth(0)).toHaveAttribute('aria-label', CAMERAS[0].name);
       expect(problems).toEqual([]);
+    });
+
+    test('"Remember for the next visit" switched off keeps the selection for this visit only', async ({ page }) => {
+      await mockStreams(page);
+      await page.goto(url);
+      const dialog = page.locator('#camDialog');
+      const remember = dialog.getByRole('checkbox', { name: 'Remember for the next visit' });
+      const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('multiCamPrefs')));
+      await page.locator('#camsBtn').click();
+      await expect(remember).toBeChecked();
+      await dialog.getByRole('checkbox', { name: CAMERAS[0].name }).uncheck();
+      expect((await saved()).off).toEqual([CAMERAS[0].id]);
+
+      // Switching it off also forgets what was saved, but changes nothing on the page
+      await remember.uncheck();
+      await dialog.getByRole('checkbox', { name: CAMERAS[1].name }).uncheck();
+      await dialog.getByRole('button', { name: 'Done' }).click();
+      await expect(tiles(page)).toHaveCount(CAMERAS.length - 2);
+      await expect(page.locator('#summary')).toHaveText(`live: 0 / ${CAMERAS.length - 2} (${CAMERAS.length} in total)`);
+      await page.locator('#cols').selectOption('3');   // the other settings are still saved
+      expect(await saved()).toMatchObject({ remember: false, cols: '3' });
+      expect(await saved()).not.toHaveProperty('order');
+      expect(await saved()).not.toHaveProperty('off');
+
+      await page.reload();
+      await expect(tiles(page)).toHaveCount(CAMERAS.length);
+      await expect(page.locator('#cols')).toHaveValue('3');
+
+      // Switched on again, it saves the selection as it is now
+      await page.locator('#camsBtn').click();
+      await expect(remember).not.toBeChecked();
+      await dialog.getByRole('checkbox', { name: CAMERAS[2].name }).uncheck();
+      await remember.check();
+      await page.reload();
+      await expect(tiles(page)).toHaveCount(CAMERAS.length - 1);
+      await page.locator('#camsBtn').click();
+      await expect(remember).toBeChecked();
+    });
+
+    test('"Remember for the next visit" is described, and switching it off is followed by other open tabs', async ({ page, context }) => {
+      const other = await context.newPage();
+      for (const p of [page, other]) {
+        await mockStreams(p);
+        await p.goto(url);
+      }
+      await page.locator('#camsBtn').click();
+      await expect(page.locator('#rememberHint')).toBeVisible();
+      await expect(page.locator('#remember')).toHaveAccessibleDescription(/^Without it, a reload or the next visit brings back all cameras/);
+
+      const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('multiCamPrefs')));
+      await page.locator('#remember').uncheck();
+      await expect(other.locator('#remember')).not.toBeChecked();
+      await other.locator('#cols').selectOption('3');   // a save in the other tab doesn't bring the selection back
+      expect(await saved()).toMatchObject({ remember: false, cols: '3' });
+      expect(await saved()).not.toHaveProperty('order');
+
+      await page.locator('#remember').check();
+      await expect(other.locator('#remember')).toBeChecked();
     });
 
     test('a corrupted localStorage does not break the page', async ({ page }) => {

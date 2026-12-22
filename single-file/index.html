@@ -7,7 +7,7 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-egkByOgSdDHZ/dufriYIB4x/2EdcJZw/aOBc0Jh8S/k='; style-src 'self' 'sha256-ig1xwQL33nLIqtlDlB569yN8aZhZ9YNTcfPCOnDE2M8='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-fC8nR1O+PwvIseI6avF9kE9w8A2xdO6abY1w3fVqclw='; style-src 'self' 'sha256-vzmq6rS2vwxzkad7ZRJnVNt4Qzu19TJGhD+ia5CXCHI='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <style>
@@ -143,7 +143,9 @@
     /* Touch screens: bigger arrow buttons (finger-sized targets) */
     @media (pointer: coarse) { .cam-list button { min-width: 44px; min-height: 40px; } }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-    .cam-foot { padding: 10px 14px; border-top: 1px solid var(--border); margin-top: 8px; display: flex; justify-content: flex-end; }
+    .cam-foot { padding: 10px 14px; border-top: 1px solid var(--border); margin-top: 8px; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+    .cam-foot label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+    .cam-foot .hint { grid-column: 1 / -1; padding: 0; }
 
     /* Info dialog */
     .info-body { overflow: auto; flex: 1; min-height: 0; padding: 0 14px; line-height: 1.5; }
@@ -201,7 +203,7 @@
     <form method="dialog" class="cam-dlg">
       <h2 id="camDlgTitle" data-i18n="dlgTitle">Wybór i kolejność kamer</h2>
       <p class="hint" data-i18n="dlgHint">Transmitowane są tylko zaznaczone kamery, w tej kolejności: w siatce od lewej do prawej, potem kolejny wiersz.
-        Nowo zaznaczona kamera trafia na koniec. Kolejność zmienisz strzałkami albo przeciągając wiersz myszą. Zmiany działają od razu i są zapamiętywane w tej przeglądarce.</p>
+        Nowo zaznaczona kamera trafia na koniec. Kolejność zmienisz strzałkami albo przeciągając wiersz myszą. Zmiany działają od razu.</p>
       <div class="cam-tools">
         <button type="button" data-act="all" data-i18n="all">Zaznacz wszystkie</button>
         <button type="button" data-act="none" data-i18n="none">Odznacz wszystkie</button>
@@ -210,7 +212,11 @@
       </div>
       <p class="sr-only" id="camLive" aria-live="polite"></p>
       <div class="cam-list" id="camList"></div>
-      <div class="cam-foot"><button value="close" data-i18n="done">Gotowe</button></div>
+      <div class="cam-foot">
+        <label><input type="checkbox" id="remember" aria-describedby="rememberHint"><span data-i18n="remember">Zapamiętaj wybór na następną wizytę</span></label>
+        <button value="close" data-i18n="done">Gotowe</button>
+        <p class="hint" id="rememberHint" data-i18n="rememberHint">Bez tego odświeżenie strony lub następna wizyta przywraca wszystkie kamery w domyślnej kolejności.</p>
+      </div>
     </form>
   </dialog>
 
@@ -313,7 +319,9 @@
         dlgTitle: 'Wybór i kolejność kamer',
         dlgHint: 'Transmitowane są tylko zaznaczone kamery, w tej kolejności: w siatce od lewej do prawej, potem kolejny wiersz. '
           + 'Nowo zaznaczona kamera trafia na koniec. Kolejność zmienisz strzałkami albo przeciągając wiersz myszą. '
-          + 'Zmiany działają od razu i są zapamiętywane w tej przeglądarce.',
+          + 'Zmiany działają od razu.',
+        remember: 'Zapamiętaj wybór na następną wizytę',
+        rememberHint: 'Bez tego odświeżenie strony lub następna wizyta przywraca wszystkie kamery w domyślnej kolejności.',
         all: 'Zaznacz wszystkie', none: 'Odznacz wszystkie', reset: 'Domyślne',
         resetTitle: 'Wszystkie kamery w kolejności z konfiguracji', done: 'Gotowe',
         onTitle: 'Wybrane (w kolejności w siatce)', offTitle: 'Niewybrane (zaznacz, żeby dodać na koniec)',
@@ -326,7 +334,7 @@
         allMsg: all => `Zaznaczono wszystkie: ${all}`, noneMsg: 'Odznaczono wszystkie',
         resetConfirm: 'Przywrócić wszystkie kamery w domyślnej kolejności? Obecna kolejność zostanie utracona.',
         resetMsg: 'Przywrócono domyślne: wszystkie kamery w kolejności z konfiguracji',
-        summary: (live, n) => `na żywo: ${live} / ${n}`,
+        summary: (live, n, all) => `na żywo: ${live} / ${n} (wszystkich ${all})`,
         summaryIframe: n => `, w iframe (stan nieznany): ${n}`,
         zoomTitle: 'Powiększ / wróć', zoom: n => `Powiększ: ${n}`, unzoom: n => `Wróć do siatki: ${n}`,
         source: 'źródło', sourceTitle: 'Otwórz źródło', sourceAria: n => `Źródło: ${n} (nowa karta)`,
@@ -363,7 +371,9 @@
         dlgTitle: 'Camera selection and order',
         dlgHint: 'Only the selected cameras are streamed, in this order: left to right in the grid, then the next row. '
           + 'A newly selected camera goes to the end. Change the order with the arrows or by dragging a row with the mouse. '
-          + 'Changes apply at once and are remembered in this browser.',
+          + 'Changes apply at once.',
+        remember: 'Remember for the next visit',
+        rememberHint: 'Without it, a reload or the next visit brings back all cameras in the default order.',
         all: 'Select all', none: 'Deselect all', reset: 'Default',
         resetTitle: 'All cameras in the configured order', done: 'Done',
         onTitle: 'Selected (in grid order)', offTitle: 'Not selected (tick to add at the end)',
@@ -376,7 +386,7 @@
         allMsg: all => `All selected: ${all}`, noneMsg: 'All deselected',
         resetConfirm: 'Restore all cameras in the default order? The current order will be lost.',
         resetMsg: 'Defaults restored: all cameras in the configured order',
-        summary: (live, n) => `live: ${live} / ${n}`,
+        summary: (live, n, all) => `live: ${live} / ${n} (${all} in total)`,
         summaryIframe: n => `, in iframe (state unknown): ${n}`,
         zoomTitle: 'Zoom in / back', zoom: n => `Zoom in: ${n}`, unzoom: n => `Back to grid: ${n}`,
         source: 'source', sourceTitle: 'Open the source', sourceAria: n => `Source: ${n} (new tab)`,
@@ -950,7 +960,7 @@
       if (act === 'all') { sel.off.clear(); msg = tr('allMsg', camById.size); }
       else if (act === 'none') { sel.off = new Set(sel.order); msg = tr('noneMsg'); } // order is kept, so "select all" restores it
       else if (act === 'reset') {
-        // The custom order is lost for good (it is saved right away), so ask first
+        // The custom order is lost for good (it applies, and is saved, right away), so ask first
         if (isDefault() || !confirm(tr('resetConfirm'))) return;
         setSel(defaultSelection());
         msg = tr('resetMsg');
@@ -1245,12 +1255,16 @@
     // Only an explicit choice of language is saved (see browserLang in i18n.js)
     let userLang = LANGS.includes(prefs.lang) ? prefs.lang : null;
     setLang(userLang || browserLang());
-    setSel(loadSelection(prefs));
+    // On unless switched off in the camera dialog. Off = the selection lasts for this visit only
+    const $remember = document.getElementById('remember');
+    $remember.checked = prefs.remember !== false;
+    setSel(loadSelection($remember.checked ? prefs : {}));
 
     const savePrefs = () => {
       try {
         localStorage.setItem(PREFS_KEY, JSON.stringify({
-          cols: $cols.value, mode: $mode.value, bg: $bg.value, order: sel.order, off: [...sel.off], lang: userLang ?? undefined,
+          cols: $cols.value, mode: $mode.value, bg: $bg.value, lang: userLang ?? undefined,
+          ...($remember.checked ? { order: sel.order, off: [...sel.off] } : { remember: false }),
         }));
       } catch { /* not saved */ }
     };
@@ -1284,7 +1298,7 @@
       const iframes = tiles.filter(t => t.el.dataset.state === 'unknown').length;
       // Keep the screen on while anything plays (an iframe player counts: we can't see inside it)
       setScreenAwake(live + iframes > 0);
-      const text = tr('summary', live, tiles.length) + (iframes ? tr('summaryIframe', iframes) : '');
+      const text = tr('summary', live, tiles.length, camById.size) + (iframes ? tr('summaryIframe', iframes) : '');
       if (text === lastSummary) return;
       $summary.textContent = lastSummary = text;
       // The live region is updated only once the count has been stable for a while, so a screen reader
@@ -1467,6 +1481,12 @@
     $mode.addEventListener('change', () => { savePrefs(); startAll(); });
     // Changed only while the tab is visible, so it takes effect at the next switch to the background
     $bg.addEventListener('change', () => { savePrefs(); applyBgAudio(); });
+    $remember.addEventListener('change', savePrefs);
+    // Switched in another tab: follow it, otherwise the next save here would silently undo that choice
+    addEventListener('storage', e => {
+      if (e.key !== PREFS_KEY) return;
+      try { $remember.checked = JSON.parse(e.newValue)?.remember !== false; } catch { /* keep the current state */ }
+    });
     $playBtn.addEventListener('click', () => setUserPaused(!userPaused));
     document.getElementById('reload').addEventListener('click', () => {
       userPaused = false; // reloading means playing again
