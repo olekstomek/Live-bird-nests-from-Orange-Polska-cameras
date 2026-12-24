@@ -56,6 +56,7 @@ Object.assign(tileHooks, {
   canUnmute: () => navigator.userActivation?.hasBeenActive ?? interacted,
   isFocused: tile => focused === tile,
   toggleFocus: tile => toggleFocus(tile),
+  onNetworkBack: () => tiles.filter(t => t.netDown).forEach(t => t.onNetworkBack()),
   onStateChange: () => updateSummary(),
 });
 const tileById = new Map(CAMERAS.map(c => [c.id, new CameraTile(c)]));
@@ -154,8 +155,8 @@ document.addEventListener('visibilitychange', () => tiles.forEach(tile => {
   if (!document.hidden) tile.onTabVisible();
 }));
 // Fires when the device gets a network connection back. An outage further away (e.g. the router stays on but loses
-// its uplink) goes unnoticed here; those tiles come back with their regular retries.
-addEventListener('online', () => tiles.forEach(t => t.onOnline()));
+// its uplink) goes unnoticed here; then the first tile to get an answer wakes the others (tileHooks.onNetworkBack).
+addEventListener('online', () => tiles.forEach(t => t.onNetworkBack()));
 
 // ---------------------------------------------------------------------------
 // Camera selection and order (the dialog itself is in camera-dialog.js)
