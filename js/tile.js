@@ -344,12 +344,26 @@ export class CameraTile {
   /** The idle text depends on why we are paused: render it again after a tab switch or "Pause" (not "paused by the browser"). */
   refreshIdleMsg() { if (this.el.dataset.state === 'idle' && this.msgFn === idleMsg) this.setState('idle', idleMsg); }
 
-  /** "Pause": forget a pending retry, so that "Play" tries again at once instead of waiting it out. */
+  /** "Pause" (or back online while not visible): forget a pending retry, so that the tile later starts at once instead of waiting it out. */
   cancelRetry() {
     if (!this.retryTimer) return;
     this.stop();
     this.retryMs = RETRY_MIN_MS;
     this.setState('idle', idleMsg);
+  }
+
+  /**
+   * The browser is back online: don't wait out the backoff (up to 2 min), start again now, through the start queue.
+   * Also a tile still connecting or buffering: its requests may hang on the dead connection until the watchdog fires.
+   * A playing tile is left alone, and so is an iframe (we can't see inside it).
+   */
+  onOnline() {
+    this.retryMs = RETRY_MIN_MS;
+    if (!this.visible) return this.cancelRetry(); // paused, off screen or background tab: starts once visible again
+    const stuck = this.media && this.el.dataset.state === 'loading';
+    if (!this.retryTimer && !stuck) return;
+    this.stop();
+    queueStart(this);
   }
 
   isBusy() { return !!(this.media || this.queued || this.retryTimer || this.endedTimer); }

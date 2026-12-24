@@ -137,6 +137,51 @@ for (const [version, url] of Object.entries(PAGES)) {
       expect(await page.evaluate(() => window.seen.length)).toBe(count);
     });
 
+    test('back online, a camera waiting for its retry starts at once, but not during "Pause"', async ({ page, context }) => {
+      await mockStreams(page, Object.fromEntries(CAMERAS.map(c => [c.id, 503])));
+      await page.goto(url);
+      const first = tiles(page).first(), btn = page.locator('#playBtn');
+      const reconnect = async () => { await context.setOffline(true); await context.setOffline(false); };
+      await expect(first).toHaveAttribute('data-state', 'error');
+      await page.unrouteAll();
+      await mockLiveStreams(page);
+
+      await btn.click();
+      await expect(first).toHaveAttribute('data-state', 'idle');
+      await reconnect();
+      await page.waitForTimeout(1000);
+      await expect(page.locator('#grid > .tile[data-state="idle"]')).toHaveCount(CAMERAS.length);
+
+      // Failing again, then the network is back: live well before the 8 s of the shortest retry
+      await page.unrouteAll();
+      await mockStreams(page, Object.fromEntries(CAMERAS.map(c => [c.id, 503])));
+      await btn.click();
+      await expect(first).toHaveAttribute('data-state', 'error');
+      await page.unrouteAll();
+      await mockLiveStreams(page);
+      await reconnect();
+      await expect(first).toHaveAttribute('data-state', 'live', { timeout: 4000 });
+    });
+
+    test('back online, a camera stuck on a dead connection starts again, a playing one is left alone', async ({ page, context }) => {
+      const stuckId = CAMERAS[1].id;
+      let hang = true;
+      await mockLiveStreams(page);
+      // Never answered, like a request sent just before the network went down
+      await page.route(new RegExp(stuckId), route => (hang ? undefined : route.fallback()));
+      await page.goto(url);
+      const playing = tiles(page).nth(0), stuck = tiles(page).nth(1);
+      await expect(playing).toHaveAttribute('data-state', 'live');
+      await expect(stuck).toHaveAttribute('data-state', 'loading');
+      await page.waitForTimeout(1000);   // past the start queue: its request is hanging
+      await playing.locator('video').evaluate(v => { window.playingVideo = v; });
+      hang = false;
+      await context.setOffline(true);
+      await context.setOffline(false);
+      await expect(stuck).toHaveAttribute('data-state', 'live', { timeout: 4000 });
+      expect(await playing.locator('video').evaluate(v => v === window.playingVideo)).toBe(true);
+    });
+
     test('the summary reaches screen readers once it settles', async ({ page }) => {
       await mockStreams(page);
       await page.goto(url);

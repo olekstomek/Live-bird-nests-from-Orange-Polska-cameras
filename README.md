@@ -14,7 +14,7 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 - A "Cameras" dialog: pick cameras and set their order (arrow buttons or mouse drag and drop). *Remember for the next visit* (on by default) saves them in the browser; switched off, every visit starts with all the cameras in the default order.
 - The counter at the top: how many cameras are live / how many are selected (how many there are in total).
 - Zoom into a single camera, choose the number of columns.
-- Streams that are off screen are paused, ended streams are checked rarely, and errors are retried with a growing delay.
+- Streams that are off screen are paused, ended streams are checked rarely, and errors are retried with a growing delay (10 s up to 2 min), or at once when the browser reports that the network is back.
 - *Pause* / *Play*: stops every stream and its download without reloading the page (the last frame stays), then resumes from the current live moment. In iframe mode the players are removed and loaded again.
 - *Background tab*: by default the streams pause when the tab is in the background or the window is minimised; *keep playing* leaves them on (Chrome needs one click on the page first, see the tooltip). On phones and tablets (iPad too) the streams stay muted, so the browser may still pause them.
 - The screen stays on while a stream plays (Screen Wake Lock API, as YouTube or Twitch do), and may turn off again 30 s after the last one stops. It does not stop a manual lock or a system policy. In iframe mode the page can't see whether a stream inside has ended, so the screen stays on for as long as the page is visible.
@@ -86,7 +86,7 @@ npx playwright install chromium
 npm test
 ```
 
-The browser tests open both versions of the page in Chromium, with the Orange CDN and player.syntion.pl mocked, so they don't depend on which cameras are on air. They check that the page loads with no JavaScript errors and no CSP violations, the retry after a missing stream and its countdown, the camera dialog and saved preferences, the language switch, zoom and iframe mode.
+The browser tests open both versions of the page in Chromium, with the Orange CDN and player.syntion.pl mocked, so they don't depend on which cameras are on air. They check that the page loads with no JavaScript errors and no CSP violations, the retry after a missing stream and its countdown, the restart when the network is back, the camera dialog and saved preferences, the language switch, zoom and iframe mode.
 
 The `.github/workflows/ci.yml` workflow runs on every pull request and on pushes to `main`: one job checks that the single-file version is up to date (`--check`), the other runs the browser tests.
 
@@ -120,7 +120,7 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 - Okno „Kamery”: wybór kamer i ich kolejność (strzałki albo przeciąganie myszą). *Zapamiętaj wybór na następną wizytę* (domyślnie włączone) zapisuje je w przeglądarce; po wyłączeniu każda wizyta zaczyna się od wszystkich kamer w domyślnej kolejności.
 - Licznik u góry: ile kamer nadaje na żywo / ile jest wybranych (ile jest wszystkich).
 - Powiększenie jednej kamery, wybór liczby kolumn.
-- Strumienie spoza ekranu są wstrzymywane, zakończone transmisje są sprawdzane rzadko, a błędy ponawiane z rosnącym odstępem.
+- Strumienie spoza ekranu są wstrzymywane, zakończone transmisje są sprawdzane rzadko, a błędy ponawiane z rosnącym odstępem (od 10 s do 2 min) albo od razu, gdy przeglądarka zgłosi powrót sieci.
 - *Pauza* / *Wznów*: zatrzymuje wszystkie strumienie i ich pobieranie bez przeładowania strony (zostaje ostatnia klatka), a potem wznawia od bieżącego momentu na żywo. W trybie iframe odtwarzacze są usuwane i ładowane od nowa.
 - *W tle karty*: domyślnie strumienie stają, gdy karta jest w tle albo okno jest zminimalizowane; *graj dalej* zostawia je włączone (Chrome potrzebuje najpierw jednego kliknięcia na stronie, patrz podpowiedź). Na telefonach i tabletach (także iPad) strumienie zostają wyciszone, więc przeglądarka może je i tak wstrzymać.
 - Ekran nie gaśnie, dopóki gra jakiś strumień (Screen Wake Lock API, jak na YouTube czy Twitchu), i może zgasnąć 30 s po zatrzymaniu ostatniego. Nie blokuje to ręcznego zablokowania ekranu ani zasad systemu. W trybie iframe strona nie widzi, czy transmisja w środku się skończyła, więc ekran nie gaśnie, dopóki strona jest widoczna.
@@ -174,7 +174,7 @@ npx playwright install chromium
 npm test
 ```
 
-Testy w przeglądarce otwierają obie wersje strony w Chromium, z podstawionym CDN Orange i player.syntion.pl, więc nie zależą od tego, które kamery akurat nadają. Sprawdzają, że strona ładuje się bez błędów JavaScript i bez naruszeń CSP, ponawianie po brakującym strumieniu i odliczanie do niego, okno „Kamery” i zapamiętane ustawienia, przełączanie języka, powiększenie i tryb iframe.
+Testy w przeglądarce otwierają obie wersje strony w Chromium, z podstawionym CDN Orange i player.syntion.pl, więc nie zależą od tego, które kamery akurat nadają. Sprawdzają, że strona ładuje się bez błędów JavaScript i bez naruszeń CSP, ponawianie po brakującym strumieniu i odliczanie do niego, ponowny start po powrocie sieci, okno „Kamery” i zapamiętane ustawienia, przełączanie języka, powiększenie i tryb iframe.
 
 Workflow `.github/workflows/ci.yml` działa przy każdym PR i pushu do `main`: jedno zadanie sprawdza, czy wersja jednoplikowa jest aktualna (`--check`), drugie uruchamia testy w przeglądarce.
 

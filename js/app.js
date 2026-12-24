@@ -153,6 +153,9 @@ document.addEventListener('visibilitychange', () => tiles.forEach(tile => {
   tile.refreshIdleMsg(); // e.g. "background tab" → "off screen"
   if (!document.hidden) tile.onTabVisible();
 }));
+// Fires when the device gets a network connection back. An outage further away (e.g. the router stays on but loses
+// its uplink) goes unnoticed here; those tiles come back with their regular retries.
+addEventListener('online', () => tiles.forEach(t => t.onOnline()));
 
 // ---------------------------------------------------------------------------
 // Camera selection and order (the dialog itself is in camera-dialog.js)

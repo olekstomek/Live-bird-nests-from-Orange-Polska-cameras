@@ -7,7 +7,7 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-fC8nR1O+PwvIseI6avF9kE9w8A2xdO6abY1w3fVqclw='; style-src 'self' 'sha256-vzmq6rS2vwxzkad7ZRJnVNt4Qzu19TJGhD+ia5CXCHI='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-YgsUUKnuNaNKQE6NEnuiUtDdWm2dQXRbijwtzCDJrd0='; style-src 'self' 'sha256-vzmq6rS2vwxzkad7ZRJnVNt4Qzu19TJGhD+ia5CXCHI='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <style>
@@ -758,12 +758,26 @@
       /** The idle text depends on why we are paused: render it again after a tab switch or "Pause" (not "paused by the browser"). */
       refreshIdleMsg() { if (this.el.dataset.state === 'idle' && this.msgFn === idleMsg) this.setState('idle', idleMsg); }
 
-      /** "Pause": forget a pending retry, so that "Play" tries again at once instead of waiting it out. */
+      /** "Pause" (or back online while not visible): forget a pending retry, so that the tile later starts at once instead of waiting it out. */
       cancelRetry() {
         if (!this.retryTimer) return;
         this.stop();
         this.retryMs = RETRY_MIN_MS;
         this.setState('idle', idleMsg);
+      }
+
+      /**
+       * The browser is back online: don't wait out the backoff (up to 2 min), start again now, through the start queue.
+       * Also a tile still connecting or buffering: its requests may hang on the dead connection until the watchdog fires.
+       * A playing tile is left alone, and so is an iframe (we can't see inside it).
+       */
+      onOnline() {
+        this.retryMs = RETRY_MIN_MS;
+        if (!this.visible) return this.cancelRetry(); // paused, off screen or background tab: starts once visible again
+        const stuck = this.media && this.el.dataset.state === 'loading';
+        if (!this.retryTimer && !stuck) return;
+        this.stop();
+        queueStart(this);
       }
 
       isBusy() { return !!(this.media || this.queued || this.retryTimer || this.endedTimer); }
@@ -1383,6 +1397,9 @@
       tile.refreshIdleMsg(); // e.g. "background tab" → "off screen"
       if (!document.hidden) tile.onTabVisible();
     }));
+    // Fires when the device gets a network connection back. An outage further away (e.g. the router stays on but loses
+    // its uplink) goes unnoticed here; those tiles come back with their regular retries.
+    addEventListener('online', () => tiles.forEach(t => t.onOnline()));
 
     // ---------------------------------------------------------------------------
     // Camera selection and order (the dialog itself is in camera-dialog.js)
