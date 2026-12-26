@@ -5,7 +5,7 @@
 // Only hls.js itself is loaded from jsDelivr, exactly as the page does it (with its SRI hash).
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
-import { CAMERAS } from '../js/config.js';
+import { CAMERAS, PREFS_KEY } from '../js/config.js';
 
 const PAGES = { modules: '/', 'single-file': '/single-file/' };
 const ENDED_PLAYLIST = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:0\n'
@@ -135,6 +135,122 @@ for (const [version, url] of Object.entries(PAGES)) {
       const count = await page.evaluate(() => window.seen.length);
       await page.waitForTimeout(1500);
       expect(await page.evaluate(() => window.seen.length)).toBe(count);
+    });
+
+    test('back online, a camera waiting for its retry starts at once, but not during "Pause"', async ({ page, context }) => {
+      await mockStreams(page, Object.fromEntries(CAMERAS.map(c => [c.id, 503])));
+      await page.goto(url);
+      const first = tiles(page).first(), btn = page.locator('#playBtn');
+      const reconnect = async () => { await context.setOffline(true); await context.setOffline(false); };
+      await expect(first).toHaveAttribute('data-state', 'error');
+      await page.unrouteAll();
+      await mockLiveStreams(page);
+
+      await btn.click();
+      await expect(first).toHaveAttribute('data-state', 'idle');
+      await reconnect();
+      await page.waitForTimeout(1000);
+      await expect(page.locator('#grid > .tile[data-state="idle"]')).toHaveCount(CAMERAS.length);
+
+      // Failing again, then the network is back: live well before the 8 s of the shortest retry
+      await page.unrouteAll();
+      await mockStreams(page, Object.fromEntries(CAMERAS.map(c => [c.id, 503])));
+      await btn.click();
+      await expect(first).toHaveAttribute('data-state', 'error');
+      await page.unrouteAll();
+      await mockLiveStreams(page);
+      await reconnect();
+      await expect(first).toHaveAttribute('data-state', 'live', { timeout: 4000 });
+    });
+
+    test('back online, a camera stuck on a dead connection starts again, a playing one is left alone', async ({ page, context }) => {
+      const stuckId = CAMERAS[1].id;
+      let hang = true;
+      await mockLiveStreams(page);
+      // Never answered, like a request sent just before the network went down
+      await page.route(new RegExp(stuckId), route => (hang ? undefined : route.fallback()));
+      await page.goto(url);
+      const playing = tiles(page).nth(0), stuck = tiles(page).nth(1);
+      await expect(playing).toHaveAttribute('data-state', 'live');
+      await expect(stuck).toHaveAttribute('data-state', 'loading');
+      await page.waitForTimeout(1000);   // past the start queue: its request is hanging
+      await playing.locator('video').evaluate(v => { window.playingVideo = v; });
+      hang = false;
+      await context.setOffline(true);
+      await context.setOffline(false);
+      await expect(stuck).toHaveAttribute('data-state', 'live', { timeout: 4000 });
+      expect(await playing.locator('video').evaluate(v => v === window.playingVideo)).toBe(true);
+    });
+
+    // The router lost its uplink: requests fail, but the browser sees no "offline" / "online".
+    // Two cameras: the first retries 8-12 s after the start, the second 15-19 s (its first failure takes 7 s).
+    const [camA, camB] = CAMERAS;
+    const mockTwoCameras = async (page, answerA, isDown) => {
+      const requests = { [camA.id]: 0, [camB.id]: 0 };
+      await page.addInitScript(([key, off]) => localStorage.setItem(key, JSON.stringify({ off })),
+        [PREFS_KEY, CAMERAS.slice(2).map(c => c.id)]);
+      await mockLiveStreams(page);
+      await page.route(/\.m3u8$/, async route => {
+        const id = [camA.id, camB.id].find(i => route.request().url().includes(i));
+        const n = ++requests[id];
+        if (isDown(id)) {
+          if (id === camB.id && n === 1) await new Promise(r => { setTimeout(r, 7000); });
+          return route.abort('connectionfailed');
+        }
+        if (id === camB.id || answerA === 'live') return route.fallback();
+        return route.fulfill({
+          status: answerA === 404 ? 404 : 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: ENDED_PLAYLIST,
+        });
+      });
+      return requests;
+    };
+
+    for (const [answerA, stateA] of [['live', 'live'], [404, 'error'], ['ended', 'ended']]) {
+      test(`after an outage the first camera to get an answer (${answerA}) wakes the others`, async ({ page }) => {
+        let down = true;
+        const requests = await mockTwoCameras(page, answerA, () => down);
+        await page.goto(url);
+        const a = tiles(page).nth(0), b = tiles(page).nth(1);
+        await expect(a).toHaveAttribute('data-state', 'error');
+        // The network comes back once both have failed; A is the first to try again
+        await expect(b).toHaveAttribute('data-state', 'error', { timeout: 10_000 });
+        const before = requests[camA.id];
+        down = false;
+        await expect.poll(() => requests[camA.id], { timeout: 6000, intervals: [100] }).toBeGreaterThan(before);
+        await expect(b).toHaveAttribute('data-state', 'live', { timeout: 2500 });   // its own retry is 3 s away or more
+        await expect(a).toHaveAttribute('data-state', stateA);
+      });
+    }
+
+    test('a camera that played through a short outage wakes the others', async ({ page }) => {
+      let down = true, drop = 0;   // drop: how many playlist refreshes of A get no answer
+      await mockTwoCameras(page, 'live', () => false);
+      await page.route(/\.m3u8$/, route => {
+        const isA = route.request().url().includes(camA.id);
+        return (isA ? drop > 0 && drop-- : down) ? route.abort('connectionfailed') : route.fallback();
+      });
+      await page.goto(url);
+      const a = tiles(page).nth(0), b = tiles(page).nth(1);
+      await expect(b).toHaveAttribute('data-state', 'error');
+      await expect(a).toHaveAttribute('data-state', 'live');
+      await a.locator('video').evaluate(v => { window.playingVideo = v; });
+      down = false;
+      drop = 1;
+      await expect(b).toHaveAttribute('data-state', 'live', { timeout: 5000 });   // its own retry comes 8 s after its error
+      expect(drop).toBe(0);
+      // A was never restarted
+      expect(await a.locator('video').evaluate(v => v === window.playingVideo)).toBe(true);
+    });
+
+    test('a camera that is off (404) does not wake the others over and over', async ({ page }) => {
+      const requests = await mockTwoCameras(page, 404, id => id === camB.id);
+      await page.goto(url);
+      const b = tiles(page).nth(1);
+      await expect(b).toHaveAttribute('data-state', 'error', { timeout: 10_000 });
+      await expect.poll(() => requests[camA.id], { timeout: 6000, intervals: [100] }).toBeGreaterThan(1);
+      await page.waitForTimeout(1500);
+      await expect(b).toHaveAttribute('data-state', 'error');
+      expect(requests[camB.id]).toBe(1);
     });
 
     test('the summary reaches screen readers once it settles', async ({ page }) => {

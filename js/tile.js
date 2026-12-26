@@ -31,6 +31,7 @@ export const tileHooks = {
   canUnmute: () => false,         // the user has interacted with the page, so unmuted playback is allowed
   isFocused: _tile => false,      // the tile is the zoomed one
   toggleFocus: _tile => {},
+  onNetworkBack: () => {},        // a tile that had lost the network got an answer from the server again
   onStateChange: () => {},        // e.g. refresh the "live: x / y" summary
 };
 
@@ -74,6 +75,8 @@ export class CameraTile {
     this.retryMs = RETRY_MIN_MS;
     this.retryTimer = this.countdownTimer = this.stallTimer = this.endedTimer = null;
     this.queued = false;         // waiting in startQueue
+    this.answered = false;       // the server has answered this attempt, with anything: a playlist, but also a 404
+    this.netDown = false;        // the last request or attempt got no answer at all: our network rather than this camera
     this.stallMs = STALL_MIN_MS;
     this.visible = false;
     this.manifestReady = false;
@@ -163,6 +166,7 @@ export class CameraTile {
     v.setAttribute('aria-label', tr('liveView', camName(this.cam)));
     v.addEventListener('playing', () => {
       if (!live() || !this.visible) return; // late event: we have just paused it
+      this.gotAnswer(); // native HLS: the only sign of an answer
       this.disarmStall();
       this.retryMs = RETRY_MIN_MS;
       this.setState('live');
@@ -192,11 +196,13 @@ export class CameraTile {
       // A playlist with #EXT-X-ENDLIST (live=false) = stream has ended. Checked already on the manifest,
       // before hls.js starts fetching segments.
       hls.on(Hls.Events.MANIFEST_LOADED, (_e, data) => {
+        this.gotAnswer(); // also for an ended stream
         const details = data.levels?.[0]?.details;
         if (details && !details.live) { hls.stopLoad(); later(() => this.markEnded()); }
       });
       hls.on(Hls.Events.MANIFEST_PARSED, () => { this.manifestReady = true; });
       hls.on(Hls.Events.LEVEL_LOADED, (_e, data) => {
+        this.gotAnswer(); // each playlist refresh: a tile that played through a short outage wakes the others too
         if (!data.details.live) { hls.stopLoad(); return later(() => this.markEnded()); }
         // Watchdog scaled to segment duration (Konstancin 1 has ~62 s segments)
         const ms = Math.max(STALL_MIN_MS, data.details.targetduration * 3000);
@@ -209,6 +215,9 @@ export class CameraTile {
         if (Number.isFinite(edge) && edge - v.currentTime > Math.max(LIVE_CATCH_UP_S, data.details.targetduration)) v.currentTime = edge;
       });
       hls.on(Hls.Events.ERROR, (_e, data) => {
+        if (data.response?.code) this.gotAnswer(); // an HTTP error: this camera is off, but the network works
+        // No answer. Noted already here and not only in fail(): a short outage may pass while we play from the buffer
+        else if (data.type === Hls.ErrorTypes.NETWORK_ERROR) this.netDown = true;
         if (!data.fatal) return;
         // Paused: recoverMediaError() would download and play again behind the "paused" message. "Play" starts afresh.
         if (!this.visible) return later(() => { this.stop(); this.setState('idle', idleMsg); });
@@ -223,13 +232,14 @@ export class CameraTile {
         const why = data.type === Hls.ErrorTypes.NETWORK_ERROR
           ? () => tr('noSignalCode', code)
           : () => tr('playError', data.details);
-        later(() => this.fail(why));
+        const noAnswer = data.type === Hls.ErrorTypes.NETWORK_ERROR && !data.response?.code;
+        later(() => this.fail(why, noAnswer));
       });
       hls.loadSource(this.streamUrl);
       hls.attachMedia(v);
     } else if (nativeHls) {
       v.src = this.streamUrl; // Safari / iOS without MSE: native HLS
-      v.addEventListener('error', () => { if (live()) this.fail(() => tr('noSignal')); });
+      v.addEventListener('error', () => { if (live()) this.fail(() => tr('noSignal'), !this.answered); });
       v.addEventListener('ended', () => { if (live()) this.markEnded(); });
     } else {
       this.disarmStall();
@@ -244,14 +254,28 @@ export class CameraTile {
     const gen = this.gen;
     this.stallTimer = setTimeout(() => {
       this.stallTimer = null;
-      if (gen === this.gen) this.fail(() => tr('noData'));
+      if (gen === this.gen) this.fail(() => tr('noData'), !this.answered);
     }, this.stallMs);
   }
   disarmStall() { clearTimeout(this.stallTimer); this.stallTimer = null; }
 
-  /** reason: a function returning the text */
-  fail(reason) {
+  /**
+   * The server answered. If this tile had lost the network, it is back: wake the others that lost it too. Any answer
+   * will do, so a camera that is off (404, ended) wakes them as well as one that is live. Once per outage: the
+   * flags are cleared here and in onNetworkBack().
+   */
+  gotAnswer() {
+    this.answered = true;
+    if (!this.netDown) return;
+    this.netDown = false;
+    this.retryMs = RETRY_MIN_MS;
+    tileHooks.onNetworkBack();
+  }
+
+  /** reason: a function returning the text; netDown: no answer from the server (see the constructor) */
+  fail(reason, netDown = false) {
     this.stop();
+    this.netDown = netDown;
     // ±20% jitter: after a network outage the tiles don't all come back in the same second
     const delay = Math.round(this.retryMs * (1 - RETRY_JITTER + Math.random() * 2 * RETRY_JITTER));
     const at = performance.now() + delay; // not Date.now(): like setTimeout, it ignores changes of the system clock
@@ -303,7 +327,7 @@ export class CameraTile {
     clearTimeout(this.retryTimer); clearTimeout(this.countdownTimer); clearTimeout(this.endedTimer);
     this.retryTimer = this.countdownTimer = this.endedTimer = null;
     this.disarmStall();
-    this.manifestReady = false;
+    this.manifestReady = this.answered = false;
     this.mediaRecovered = this.catchUp = false;
     if (this.hls) { this.hls.destroy(); this.hls = null; }
     if (this.media) {
@@ -344,12 +368,32 @@ export class CameraTile {
   /** The idle text depends on why we are paused: render it again after a tab switch or "Pause" (not "paused by the browser"). */
   refreshIdleMsg() { if (this.el.dataset.state === 'idle' && this.msgFn === idleMsg) this.setState('idle', idleMsg); }
 
-  /** "Pause": forget a pending retry, so that "Play" tries again at once instead of waiting it out. */
+  /**
+   * "Pause" (or back online while not visible): forget a pending retry, so that the tile later starts at once
+   * instead of waiting it out.
+   */
   cancelRetry() {
+    this.netDown = false;
     if (!this.retryTimer) return;
     this.stop();
     this.retryMs = RETRY_MIN_MS;
     this.setState('idle', idleMsg);
+  }
+
+  /**
+   * The network is back (the browser says so, or another tile got an answer): don't wait out the backoff
+   * (up to 2 min), start again now, through the start queue.
+   * Also a tile still connecting or buffering: its requests may hang on the dead connection until the watchdog fires.
+   * A playing tile is left alone, and so is an iframe (we can't see inside it).
+   */
+  onNetworkBack() {
+    this.netDown = false;
+    this.retryMs = RETRY_MIN_MS;
+    if (!this.visible) return this.cancelRetry(); // paused, off screen or background tab: starts once visible again
+    const stuck = this.media && this.el.dataset.state === 'loading';
+    if (!this.retryTimer && !stuck) return;
+    this.stop();
+    queueStart(this);
   }
 
   isBusy() { return !!(this.media || this.queued || this.retryTimer || this.endedTimer); }
