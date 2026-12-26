@@ -222,6 +222,26 @@ for (const [version, url] of Object.entries(PAGES)) {
       });
     }
 
+    test('a camera that played through a short outage wakes the others', async ({ page }) => {
+      let down = true, drop = 0;   // drop: how many playlist refreshes of A get no answer
+      await mockTwoCameras(page, 'live', () => false);
+      await page.route(/\.m3u8$/, route => {
+        const isA = route.request().url().includes(camA.id);
+        return (isA ? drop > 0 && drop-- : down) ? route.abort('connectionfailed') : route.fallback();
+      });
+      await page.goto(url);
+      const a = tiles(page).nth(0), b = tiles(page).nth(1);
+      await expect(b).toHaveAttribute('data-state', 'error');
+      await expect(a).toHaveAttribute('data-state', 'live');
+      await a.locator('video').evaluate(v => { window.playingVideo = v; });
+      down = false;
+      drop = 1;
+      await expect(b).toHaveAttribute('data-state', 'live', { timeout: 5000 });   // its own retry comes 8 s after its error
+      expect(drop).toBe(0);
+      // A was never restarted
+      expect(await a.locator('video').evaluate(v => v === window.playingVideo)).toBe(true);
+    });
+
     test('a camera that is off (404) does not wake the others over and over', async ({ page }) => {
       const requests = await mockTwoCameras(page, 404, id => id === camB.id);
       await page.goto(url);
