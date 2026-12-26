@@ -236,6 +236,8 @@ $themeBtn.addEventListener('click', () => {
   renderThemeBtn();
   savePrefs();
 });
+// The tooltip names the next theme, which depends on the system one
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', renderThemeBtn);
 
 // ---------------------------------------------------------------------------
 // Language

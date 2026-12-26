@@ -380,20 +380,22 @@ for (const [version, url] of Object.entries(PAGES)) {
       await expect(html).toHaveAttribute('data-theme', 'light');
       expect(await background()).toBe(LIGHT);
 
-      await btn.click();
-      await expect(btn).toHaveAccessibleName('Theme: light. Click to change to: dark');
-      await btn.click();
-      await expect(btn).toHaveAccessibleName(/^Theme: dark/);
+      await btn.click();   // the first click is always visible: from automatic to the opposite of the system theme
+      await expect(btn).toHaveAccessibleName('Theme: dark. Click to change to: light');
       await expect(btn.locator('svg:visible')).toHaveClass('dark');
       expect(await background()).toBe(DARK);
       await page.reload();
       await expect(btn).toHaveAccessibleName(/^Theme: dark/);
       await expect(html).toHaveAttribute('data-theme', 'dark');
 
-      await btn.click();   // back to automatic
+      await btn.click();
+      await expect(btn).toHaveAccessibleName(/^Theme: light/);
       await expect(html).toHaveAttribute('data-theme', 'light');
+      await btn.click();   // back to automatic
       await page.reload();
-      await expect(btn).toHaveAccessibleName(/^Theme: automatic/);
+      await expect(btn).toHaveAccessibleName('Theme: automatic (as in the system). Click to change to: dark');
+      await page.emulateMedia({ colorScheme: 'dark' });   // the next theme changes with the system
+      await expect(btn).toHaveAccessibleName('Theme: automatic (as in the system). Click to change to: light');
       expect(problems).toEqual([]);
     });
 

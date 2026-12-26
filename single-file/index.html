@@ -7,7 +7,7 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-+w9/Ki8D3KuexhzDxIaSSKLYSIKPA00Lasb921xWQhE=' 'sha256-2++btfBfhxAepSDV69Bsf2O9ZoTL+3oPaFhhPKeeSeU='; style-src 'self' 'sha256-xOdbfjSMWuuT6BbiIe4kP6T5LDOYYdykcmcA5MPy6/8='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-9GqSU4yPd3NcGFF40ZAAtRZXVmupPGkhww35iYvfP3o=' 'sha256-mIl9labUNWS6pQNkO5ORz7pFlnCaNgfW4w8+8H3kXL4='; style-src 'self' 'sha256-xOdbfjSMWuuT6BbiIe4kP6T5LDOYYdykcmcA5MPy6/8='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <!-- Not a module and before the stylesheet: sets the color theme before anything is drawn -->
@@ -26,8 +26,11 @@
       window.pageTheme = {
         get choice() { return choice; },
         set choice(value) { choice = THEMES.includes(value) ? value : 'auto'; apply(); },
-        /** The choice after the current one: what a click on the button switches to. */
-        get next() { return THEMES[(THEMES.indexOf(choice) + 1) % THEMES.length]; },
+        /** What a click on the button switches to. From "auto" it is the opposite of the system theme, so the click is visible. */
+        get next() {
+          const order = systemLight.matches ? ['auto', 'dark', 'light'] : ['auto', 'light', 'dark'];
+          return order[(order.indexOf(choice) + 1) % order.length];
+        },
       };
       systemLight.addEventListener('change', apply);
       let saved;
@@ -1568,6 +1571,8 @@
       renderThemeBtn();
       savePrefs();
     });
+    // The tooltip names the next theme, which depends on the system one
+    matchMedia('(prefers-color-scheme: light)').addEventListener('change', renderThemeBtn);
 
     // ---------------------------------------------------------------------------
     // Language

@@ -12,8 +12,11 @@
   window.pageTheme = {
     get choice() { return choice; },
     set choice(value) { choice = THEMES.includes(value) ? value : 'auto'; apply(); },
-    /** The choice after the current one: what a click on the button switches to. */
-    get next() { return THEMES[(THEMES.indexOf(choice) + 1) % THEMES.length]; },
+    /** What a click on the button switches to. From "auto" it is the opposite of the system theme, so the click is visible. */
+    get next() {
+      const order = systemLight.matches ? ['auto', 'dark', 'light'] : ['auto', 'light', 'dark'];
+      return order[(order.indexOf(choice) + 1) % order.length];
+    },
   };
   systemLight.addEventListener('change', apply);
   let saved;
