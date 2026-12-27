@@ -90,7 +90,7 @@ export const I18N = {
     resetTitle: 'All cameras in the configured order', done: 'Done',
     onTitle: 'Selected (in grid order)', offTitle: 'Not selected (tick to add at the end)',
     noneSel: 'None. Tick cameras below.',
-    notStreaming: 'not streaming', notStreamingEnded: 'Stream ended',
+    notStreaming: 'off air', notStreamingEnded: 'Stream ended',
     dragTitle: 'Drag to change the order', up: 'Up', down: 'Down',
     upAria: n => `Move up: ${n}`, downAria: n => `Move down: ${n}`,
     pos: (n, p, c) => `${n}: position ${p} of ${c}`,

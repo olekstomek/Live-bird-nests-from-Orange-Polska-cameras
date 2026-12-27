@@ -11,7 +11,7 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 ## Features
 
 - A grid of cameras, played straight from HLS (`.m3u8`) with [hls.js](https://github.com/video-dev/hls.js), or in iframe mode through the player.syntion.pl pages.
-- A "Cameras" dialog: pick cameras and set their order (arrow buttons or mouse drag and drop). *Remember for the next visit* (on by default) saves them in the browser; switched off, every visit starts with all the cameras in the default order. Cameras that are off air are marked *not streaming*: each time the dialog opens, the page checks the playlist of every camera (one small request each, also during *Pause*).
+- A "Cameras" dialog: pick cameras and set their order (arrow buttons or mouse drag and drop). *Remember for the next visit* (on by default) saves them in the browser; switched off, every visit starts with all the cameras in the default order. Cameras that are not streaming are marked *off air*: each time the dialog opens, the page checks the playlist of every camera (one small request each, also during *Pause*).
 - The counter at the top: how many cameras are live / how many are selected (how many there are in total).
 - Zoom into a single camera, choose the number of columns.
 - Streams that are off screen are paused, ended streams are checked rarely, and errors are retried with a growing delay (10 s up to 2 min), or at once when the network is back: when the browser reports it, or when the first camera gets any answer from the server again (even a 404 from a camera that is off).

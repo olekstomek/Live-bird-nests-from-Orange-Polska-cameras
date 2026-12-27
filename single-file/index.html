@@ -7,7 +7,7 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-ClhE1Lgri+k/eb+QkHxQ22sBit6DBYUmOUCPKKRvLY4=' 'sha256-0+j8VKwe77bt2im/5Xc9drJREf8f+gm8kPKmzGOx4uQ='; style-src 'self' 'sha256-1jjpUdj657vQtElHFYQP9mYZYG9cIcWxodKd68UaWDI='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-ClhE1Lgri+k/eb+QkHxQ22sBit6DBYUmOUCPKKRvLY4=' 'sha256-RhJrfqx7gnJ5YXcOZhQXcA2h6ZR4kYM768UX9kfJW9Y='; style-src 'self' 'sha256-1jjpUdj657vQtElHFYQP9mYZYG9cIcWxodKd68UaWDI='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <!-- Color of the browser's or app's bar: js/theme.js keeps it in step with the theme -->
@@ -452,7 +452,7 @@
         resetTitle: 'All cameras in the configured order', done: 'Done',
         onTitle: 'Selected (in grid order)', offTitle: 'Not selected (tick to add at the end)',
         noneSel: 'None. Tick cameras below.',
-        notStreaming: 'not streaming', notStreamingEnded: 'Stream ended',
+        notStreaming: 'off air', notStreamingEnded: 'Stream ended',
         dragTitle: 'Drag to change the order', up: 'Up', down: 'Down',
         upAria: n => `Move up: ${n}`, downAria: n => `Move down: ${n}`,
         pos: (n, p, c) => `${n}: position ${p} of ${c}`,
@@ -1012,7 +1012,7 @@
     // Results of checkStream() by camera id. The tiles can't tell: one that is not selected, paused or off screen has not
     // asked the server, so the dialog checks every camera itself each time it opens.
     const camStatus = new Map();
-    let checkingStatus = false;
+    let checkRun = 0; // number of the newest check
     /** Marks only a camera known to be off. "No answer" shows nothing: it is probably our network. */
     function renderStatus(li) {
       const status = camStatus.get(li.dataset.id) ?? 'live';
@@ -1022,16 +1022,17 @@
       badge.title = badge.hidden ? '' : status === 'ended' ? tr('notStreamingEnded') : tr('noSignalCode', status);
     }
     const camRow = id => $camList.querySelector(`li[data-id="${CSS.escape(id)}"]`);
-    async function checkCameras() {
-      if (checkingStatus) return;
-      checkingStatus = true;
-      await Promise.all([...camById.keys()].map(async id => {
-        camStatus.set(id, await checkStream(id));
-        // Only the badge: rendering the whole list again would drop the focus or a drag in progress
-        const li = camRow(id);
-        if (li) renderStatus(li);
-      }));
-      checkingStatus = false;
+    function checkCameras() {
+      const run = ++checkRun;
+      for (const id of camById.keys()) {
+        checkStream(id).then(status => {
+          if (run !== checkRun) return; // the dialog was opened again: only the newest check counts
+          camStatus.set(id, status);
+          // Only the badge: rendering the whole list again would drop the focus or a drag in progress
+          const li = camRow(id);
+          if (li) renderStatus(li);
+        });
+      }
     }
 
     function renderCamList() {

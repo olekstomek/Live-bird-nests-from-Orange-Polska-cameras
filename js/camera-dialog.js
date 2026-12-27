@@ -15,7 +15,7 @@ const $camList = document.getElementById('camList');
 // Results of checkStream() by camera id. The tiles can't tell: one that is not selected, paused or off screen has not
 // asked the server, so the dialog checks every camera itself each time it opens.
 const camStatus = new Map();
-let checkingStatus = false;
+let checkRun = 0; // number of the newest check
 /** Marks only a camera known to be off. "No answer" shows nothing: it is probably our network. */
 function renderStatus(li) {
   const status = camStatus.get(li.dataset.id) ?? 'live';
@@ -25,16 +25,17 @@ function renderStatus(li) {
   badge.title = badge.hidden ? '' : status === 'ended' ? tr('notStreamingEnded') : tr('noSignalCode', status);
 }
 const camRow = id => $camList.querySelector(`li[data-id="${CSS.escape(id)}"]`);
-async function checkCameras() {
-  if (checkingStatus) return;
-  checkingStatus = true;
-  await Promise.all([...camById.keys()].map(async id => {
-    camStatus.set(id, await checkStream(id));
-    // Only the badge: rendering the whole list again would drop the focus or a drag in progress
-    const li = camRow(id);
-    if (li) renderStatus(li);
-  }));
-  checkingStatus = false;
+function checkCameras() {
+  const run = ++checkRun;
+  for (const id of camById.keys()) {
+    checkStream(id).then(status => {
+      if (run !== checkRun) return; // the dialog was opened again: only the newest check counts
+      camStatus.set(id, status);
+      // Only the badge: rendering the whole list again would drop the focus or a drag in progress
+      const li = camRow(id);
+      if (li) renderStatus(li);
+    });
+  }
 }
 
 export function renderCamList() {
