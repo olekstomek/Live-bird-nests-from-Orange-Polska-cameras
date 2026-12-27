@@ -103,7 +103,7 @@ The `.github/workflows/streams.yml` workflow runs once a day (and on demand: **A
 - Does the `.m3u8` address of every camera still respond with a playlist? Each one is tried up to 3 times.
 - Does the camera list on [player.syntion.pl](https://player.syntion.pl/) hold a stream that is missing from `js/config.js`?
 
-The run fails when an address stops responding, a new camera appears or the source list can't be read. GitHub then notifies the person who last changed its schedule, and the run summary has a table with all the cameras. These are only warnings: an ended broadcast (the address still works), a camera no longer on the source list, and a camera listed in `KNOWN_OFFLINE` in `tools/check-streams.mjs`. Add a camera there when it is off for longer, so that the check doesn't fail every day because of it.
+The run fails when an address stops responding, a new camera appears or the source list can't be read. GitHub then notifies the person who last changed its schedule, and the run summary has a table with all the cameras. These are only warnings: an ended broadcast (the address still works), a frozen stream (its playlist has not been updated for over 15 minutes), a camera no longer on the source list, and a camera listed in `KNOWN_OFFLINE` in `tools/check-streams.mjs`. Add a camera there when it is off for longer, so that the check doesn't fail every day because of it.
 
 The same check runs locally with `node tools/check-streams.mjs`. In a public repository GitHub turns scheduled workflows off after 60 days without any activity in the repository; they can be turned on again in the **Actions** tab.
 
@@ -205,7 +205,7 @@ Workflow `.github/workflows/streams.yml` działa raz dziennie (i na żądanie: *
 - Czy adres `.m3u8` każdej kamery nadal odpowiada playlistą? Każdy jest sprawdzany do 3 razy.
 - Czy na liście kamer na [player.syntion.pl](https://player.syntion.pl/) jest strumień, którego nie ma w `js/config.js`?
 
-Uruchomienie kończy się błędem, gdy adres przestanie odpowiadać, pojawi się nowa kamera albo nie da się odczytać listy źródłowej. GitHub powiadamia wtedy osobę, która ostatnio zmieniła harmonogram, a podsumowanie uruchomienia zawiera tabelę wszystkich kamer. Tylko ostrzeżeniem są: zakończona transmisja (adres nadal działa), kamera, która zniknęła z listy źródłowej, i kamera wpisana do `KNOWN_OFFLINE` w `tools/check-streams.mjs`. Warto dopisać tam kamerę wyłączoną na dłużej, żeby sprawdzenie nie kończyło się przez nią błędem każdego dnia.
+Uruchomienie kończy się błędem, gdy adres przestanie odpowiadać, pojawi się nowa kamera albo nie da się odczytać listy źródłowej. GitHub powiadamia wtedy osobę, która ostatnio zmieniła harmonogram, a podsumowanie uruchomienia zawiera tabelę wszystkich kamer. Tylko ostrzeżeniem są: zakończona transmisja (adres nadal działa), zamrożony strumień (playlista nieaktualizowana od ponad 15 minut), kamera, która zniknęła z listy źródłowej, i kamera wpisana do `KNOWN_OFFLINE` w `tools/check-streams.mjs`. Warto dopisać tam kamerę wyłączoną na dłużej, żeby sprawdzenie nie kończyło się przez nią błędem każdego dnia.
 
 To samo sprawdzenie lokalnie: `node tools/check-streams.mjs`. W publicznym repozytorium GitHub wyłącza workflow uruchamiane według harmonogramu po 60 dniach bez żadnej aktywności w repozytorium; można je włączyć ponownie w zakładce **Actions**.
 

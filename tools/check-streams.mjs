@@ -13,6 +13,7 @@ export const KNOWN_OFFLINE = {
 };
 
 const TIMEOUT_MS = 20_000;
+const STALE_MS = 15 * 60_000;   // a live playlist is updated with every segment; these can be long (62 s on Konstancin 1)
 const RETRY_DELAYS_MS = [5_000, 20_000];   // the CDN redirects to a random edge host, so one bad answer proves little
 
 /** Fetches a text; retries network errors, HTTP errors and texts that `isValid` rejects. */
@@ -22,7 +23,7 @@ async function fetchText(url, isValid, { fetchFn, retryDelays }) {
     try {
       const res = await fetchFn(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
       const text = await res.text();
-      if (res.ok && isValid(text)) return { text };
+      if (res.ok && isValid(text)) return { text, modified: Date.parse(res.headers.get('last-modified')) };
       error = res.ok ? 'unexpected content' : `HTTP ${res.status}`;
     } catch (e) {
       error = e.cause?.code || e.cause?.message || e.message;
@@ -32,12 +33,12 @@ async function fetchText(url, isValid, { fetchFn, retryDelays }) {
   }
 }
 
-/** Stream ids in the HTML of the source page, each with the name given there (or the id, if there is none). */
+/** Streams in the HTML of the source page: id → { name, url }, with the id as the name if none is given there. */
 export function parseSourceCameras(html) {
   const found = new Map();
   for (const line of html.split('\n')) {
-    for (const [, id] of line.matchAll(/\/streams\/([A-Za-z0-9]+)\.m3u8/g)) {
-      found.set(id, line.match(/\bname:\s*"([^"]*)"/)?.[1] || id);
+    for (const [url, id] of line.matchAll(/[^"'\s]*\/([\w-]+)\.m3u8/g)) {
+      found.set(id, { name: line.match(/\bname:\s*"([^"]*)"/)?.[1] || id, url });
     }
   }
   return found;
@@ -51,12 +52,15 @@ export async function checkAll({
 
   const checkCamera = async ({ name, id }) => {
     const known = knownOffline[id];
-    const { text, error } = await fetchText(`${STREAM_BASE}${id}.m3u8`, t => t.trimStart().startsWith('#EXTM3U'),
+    const { text, modified, error } = await fetchText(`${STREAM_BASE}${id}.m3u8`, t => t.trimStart().startsWith('#EXTM3U'),
       known ? { fetchFn, retryDelays: [] } : options);
     if (error) return { level: known ? 'warning' : 'error', name, message: known ? `${error} (known: ${known})` : error };
     if (known) return { level: 'warning', name, message: 'responds again: remove it from KNOWN_OFFLINE' };
     // The address works, only the broadcast is over (e.g. after the nesting season)
     if (text.includes('#EXT-X-ENDLIST')) return { level: 'warning', name, message: 'responds, but the broadcast has ended' };
+    // A frozen stream: the server still gives out the last playlist. Without the header the age is NaN: not stale
+    const age = Date.now() - modified;
+    if (age > STALE_MS) return { level: 'warning', name, message: `responds, but the playlist is ${Math.round(age / 60_000)} min old` };
     return { level: 'ok', name, message: 'live' };
   };
 
@@ -68,7 +72,7 @@ export async function checkAll({
     const ours = new Set(cameras.map(c => c.id));
     const rows = [
       ...[...source].filter(([id]) => !ours.has(id))
-        .map(([id, label]) => ({ level: 'error', name: label, message: `new camera on the source page: ${STREAM_BASE}${id}.m3u8` })),
+        .map(([, cam]) => ({ level: 'error', name: cam.name, message: `new camera on the source page: ${cam.url}` })),
       ...cameras.filter(c => !source.has(c.id))
         .map(c => ({ level: 'warning', name: c.name, message: 'no longer listed on the source page' })),
     ];
