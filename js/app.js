@@ -1,7 +1,7 @@
 // Entry point: preferences, the grid of tiles, zoom, visibility, language and the Info dialog.
 import { CAMERAS, RETRY_MIN_MS, PREFS_KEY, SUMMARY_ANNOUNCE_MS } from './config.js';
 import { I18N, LANGS, lang, setLang, browserLang, tr } from './i18n.js';
-import { CameraTile, tileHooks, queueStart, idleMsg } from './tile.js';
+import { CameraTile, tileHooks, queueStart, idleMsg, hlsMissing } from './tile.js';
 import { camById, sel, setSel, loadSelection } from './selection.js';
 import { $dlg, $camsBtn, dialogHooks, renderCamList } from './camera-dialog.js';
 import { renderInfo } from './info.js';
@@ -131,8 +131,8 @@ function toggleFocus(tile, restore = true) {
       prev.focusBtn.focus({ preventScroll: true });
     }
   }
-  // Intentional: leaving zoom starts every tile, including the ones off screen (unless "Pause" is on)
-  tiles.forEach(t => t.setVisible(!userPaused && (!focused || t === focused)));
+  // After the scroll above: leaving zoom starts only the tiles that are on screen now
+  tiles.forEach(t => t.setVisible(shouldBeVisible(t)));
 }
 const $infoDlg = document.getElementById('infoDialog');
 // Escape with a dialog open closes only the dialog, not zoom
@@ -271,7 +271,7 @@ $langBtn.addEventListener('click', () => {
 
 // ---------------------------------------------------------------------------
 $cols.addEventListener('change', () => { $grid.dataset.cols = $cols.value; savePrefs(); });
-$mode.addEventListener('change', () => { savePrefs(); startAll(); });
+$mode.addEventListener('change', () => { savePrefs(); startAll(); reportLoad(); });
 // Changed only while the tab is visible, so it takes effect at the next switch to the background
 $bg.addEventListener('change', () => { savePrefs(); applyBgAudio(); });
 $remember.addEventListener('change', savePrefs);
@@ -291,7 +291,13 @@ document.getElementById('reload').addEventListener('click', () => {
   startAll();
 });
 
+// Tells load-guard.js whether the page works, or needs a reload to get hls.js
+function reportLoad() {
+  if (hlsMissing && $mode.value === 'hls') window.pageLoad.failed(); else window.pageLoad.ok();
+}
+
 $grid.dataset.cols = $cols.value;
 applyLang();
 applySelection();
 startAll();
+reportLoad();

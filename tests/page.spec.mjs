@@ -96,6 +96,151 @@ test('loads without errors or CSP violations, with every camera', async ({ page 
   expect(problems).toEqual([]);
 });
 
+test('the page behind an open dialog does not scroll', async ({ page }) => {
+  await mockStreams(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(url);
+  const scrollY = () => page.evaluate(() => scrollY);
+  const wheelAt = async (x, y) => {
+    await page.mouse.move(x, y);
+    for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 600); await page.waitForTimeout(100); }
+  };
+  // Without a dialog the wheel does scroll the page, so the checks below mean something
+  await wheelAt(60, 600);
+  expect(await scrollY()).toBeGreaterThan(0);
+  await page.evaluate(() => scrollTo(0, 0));
+  for (const [button, dialog] of [['#camsBtn', '#camDialog'], ['#infoBtn', '#infoDialog']]) {
+    await page.locator(button).click();
+    await expect(page.locator(dialog)).toBeVisible();
+    await wheelAt(60, 600);  // the backdrop
+    await wheelAt(640, 400); // the list or text, past its end
+    expect(await scrollY()).toBe(0);
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('a page that hangs on hls.js warns, reloads by itself, waits longer each time and then recovers', async ({ page }) => {
+  const problems = await watchProblems(page);
+  await mockStreams(page);
+  let hang = true, loads = 0;
+  page.on('request', r => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) loads++; });
+  await page.route('https://cdn.jsdelivr.net/**', route => (hang ? undefined : route.continue()));
+  await page.clock.install();
+  await page.goto(url, { waitUntil: 'commit' });
+  const box = page.locator('.load-warning');
+  await expect(page.locator('#camDialog')).toBeAttached(); // parsed up to the hls.js script
+  await page.clock.runFor(9_000);
+  await expect(box).toHaveCount(0);
+  await page.clock.runFor(1_500);
+  await expect(box).toContainText('Some parts of the page did not load.');
+  await expect(box).toContainText(/Reloading automatically in (10|9) s\./);
+  expect(loads).toBe(1);
+  await page.clock.runFor(10_000);
+  await expect.poll(() => loads).toBe(2);
+  // Still no answer: the next countdown is twice as long
+  await expect(page.locator('#camDialog')).toBeAttached();
+  await expect(box).toHaveCount(0);
+  await page.clock.runFor(10_500);
+  await expect(box).toContainText(/in (20|19) s\./);
+  // By hand, and this time everything loads
+  hang = false;
+  await box.getByRole('button', { name: 'Reload now' }).click();
+  await expect(tiles(page)).toHaveCount(CAMERAS.length);
+  await page.clock.runFor(15_000);
+  await expect(box).toHaveCount(0);
+  expect(loads).toBe(3);
+  expect(await page.evaluate(() => sessionStorage.getItem('multiCamReloads'))).toBeNull();
+  expect(problems).toEqual([]);
+});
+
+test('the load warning goes away when hls.js arrives late', async ({ page }) => {
+  await mockStreams(page);
+  let release;
+  const late = new Promise(resolve => { release = resolve; });
+  await page.route('https://cdn.jsdelivr.net/**', async route => { await late; await route.continue(); });
+  await page.clock.install();
+  await page.goto(url, { waitUntil: 'commit' });
+  await expect(page.locator('#camDialog')).toBeAttached();
+  await page.clock.runFor(10_500);
+  await expect(page.locator('.load-warning')).toBeVisible();
+  release();
+  await expect(tiles(page)).toHaveCount(CAMERAS.length);
+  await expect(page.locator('.load-warning')).toHaveCount(0);
+});
+
+test('hls.js blocked: warning at once, no reload while offline, none needed in iframe mode', async ({ page, context }) => {
+  await mockStreams(page);
+  let loads = 0;
+  page.on('request', r => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) loads++; });
+  await page.route('https://cdn.jsdelivr.net/**', route => route.abort());
+  // A browser without native HLS (recent Chrome has it, and then plays without hls.js)
+  await page.addInitScript(() => { HTMLMediaElement.prototype.canPlayType = () => ''; });
+  await page.clock.install();
+  await page.goto(url);
+  const box = page.locator('.load-warning');
+  await expect(box).toBeVisible();
+  await page.locator('#langBtn').click();
+  await page.clock.runFor(1_000);
+  await expect(box).toContainText('Nie wszystkie elementy strony się załadowały.');
+  await context.setOffline(true);
+  await page.clock.runFor(15_000);
+  await expect(box).toContainText('Brak sieci.');
+  expect(loads).toBe(1);
+  await context.setOffline(false);
+  await page.locator('#mode').selectOption('iframe');
+  await expect(box).toHaveCount(0);
+  await page.clock.runFor(15_000);
+  expect(loads).toBe(1);
+});
+
+test('the automatic reload waits until an open dialog is closed', async ({ page }) => {
+  await mockStreams(page);
+  let loads = 0;
+  page.on('request', r => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) loads++; });
+  await page.route('https://cdn.jsdelivr.net/**', route => route.abort());
+  await page.addInitScript(() => { HTMLMediaElement.prototype.canPlayType = () => ''; });
+  await page.clock.install();
+  await page.goto(url);
+  await expect(page.locator('.load-warning')).toBeVisible();
+  await page.locator('#camsBtn').click();
+  await page.clock.runFor(15_000);
+  await expect(page.locator('#camDialog')).toBeVisible();
+  await expect(page.locator('.load-warning')).toContainText('in 0 s.');
+  expect(loads).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#camDialog')).toBeHidden();
+  await page.clock.runFor(1_500);
+  await expect.poll(() => loads).toBe(2);
+});
+
+test('a failed stylesheet from elsewhere (e.g. a browser extension) does not warn', async ({ page }) => {
+  await mockStreams(page);
+  await page.goto(url);
+  await expect(tiles(page)).toHaveCount(CAMERAS.length);
+  await page.evaluate(() => new Promise(resolve => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://example.invalid/extension.css';
+    link.addEventListener('error', resolve); // runs after load-guard.js, which listens in the capture phase
+    document.head.append(link);
+  }));
+  await expect(page.locator('.load-warning')).toHaveCount(0);
+});
+
+test('tile buttons are finger-sized on a touch screen', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await mockStreams(page);
+  await page.goto(url);
+  const controls = tiles(page).first().locator('.actions > *');
+  await expect(controls).toHaveCount(2);
+  for (const control of await controls.all()) {
+    const { width, height } = await control.boundingBox();
+    expect(Math.min(width, height)).toBeGreaterThanOrEqual(36);
+  }
+  await context.close();
+});
+
 test('a missing stream retries with backoff and jitter', async ({ page }) => {
   await mockStreams(page, { [CAMERAS[0].id]: 404 });
   await page.goto(url);
@@ -530,6 +675,32 @@ test('in the light theme the tiles stay dark, with light texts', async ({ page }
   expect(colors).toEqual(['rgb(27, 30, 33)', 'rgb(232, 234, 237)']);
 });
 
+test('leaving zoom starts only the tiles on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockLiveStreams(page);
+  const asked = new Set(); // stream ids whose playlist was requested
+  page.on('request', r => { const id = r.url().match(/streams\/([^/.]+)\.m3u8/)?.[1]; if (id) asked.add(id); });
+  await page.goto(url);
+  const first = tiles(page).first(), second = tiles(page).nth(1), last = tiles(page).last();
+  await expect(second).toHaveAttribute('data-state', 'live');
+  await first.locator('.actions button').click();
+  await expect(second).toHaveAttribute('data-state', 'idle');
+  await page.keyboard.press('Escape');
+  await expect(first).toHaveAttribute('data-state', 'live');
+  await expect(second).toHaveAttribute('data-state', 'live');
+  await page.waitForTimeout(CAMERAS.length * 250); // the start queue would have reached the last tile by now
+  await expect(last).toHaveAttribute('data-state', 'idle');
+  expect(asked.has(CAMERAS.at(-1).id)).toBe(false);
+  // Zoomed in further down: the page returns to that tile, and the ones at the top stay paused
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toHaveAttribute('data-state', 'live');
+  await last.locator('.actions button').click();
+  await page.keyboard.press('Escape');
+  await expect(last).toBeInViewport();
+  await expect(tiles(page).nth(CAMERAS.length - 2)).toHaveAttribute('data-state', 'live');
+  await expect(first).toHaveAttribute('data-state', 'idle');
+});
+
 test('zoom in and back with Escape', async ({ page }) => {
   await mockStreams(page);
   await page.goto(url);
@@ -888,6 +1059,15 @@ test('no wake lock when nothing plays, and no error without the API', async ({ p
   expect(await page2.evaluate(() => 'wakeLock' in navigator)).toBe(false);
   expect([...problems, ...problems2]).toEqual([]);
 });
+
+for (const file of ['css/style.css', 'js/config.js']) {
+  test(`a missing ${file} shows the load warning`, async ({ page }) => {
+    await mockStreams(page);
+    await page.route(`**/${file}`, route => route.fulfill({ status: 404, body: 'Not found' }));
+    await page.goto('/');
+    await expect(page.locator('.load-warning')).toContainText('Some parts of the page did not load.');
+  });
+}
 
 test('the page can be installed as an app', async ({ playwright, baseURL, launchOptions }) => {
   // The headless shell, Playwright's default, finds every page installable: only the full Chromium really checks

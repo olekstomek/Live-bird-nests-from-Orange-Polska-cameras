@@ -15,6 +15,7 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 - The counter at the top: how many cameras are live / how many are selected (how many there are in total).
 - Zoom into a single camera, choose the number of columns.
 - Streams that are off screen are paused, ended streams are checked rarely, and errors are retried with a growing delay (10 s up to 2 min), or at once when the network is back: when the browser reports it, or when the first camera gets any answer from the server again (even a 404 from a camera that is off).
+- When a part of the page does not load (e.g. jsDelivr does not answer), a warning appears with a *Reload now* button, and the page reloads by itself after 10 seconds. If that does not help, the next waits are longer, up to 2 minutes.
 - *Pause* / *Play*: stops every stream and its download without reloading the page (the last frame stays), then resumes from the current live moment. In iframe mode the players are removed and loaded again.
 - *Background tab*: by default the streams pause when the tab is in the background or the window is minimised; *keep playing* leaves them on (Chrome needs one click on the page first, see the tooltip). On phones and tablets (iPad too) the streams stay muted, so the browser may still pause them.
 - The screen stays on while a stream plays (Screen Wake Lock API, as YouTube or Twitch do), and may turn off again 30 s after the last one stops. It does not stop a manual lock or a system policy. On iPhone and iPad, a page added to the Home Screen needs iOS 18.4 or newer for this. In iframe mode the page can't see whether a stream inside has ended, so the screen stays on for as long as the page is visible.
@@ -44,6 +45,7 @@ js/selection.js              camera selection and order
 js/camera-dialog.js          the "Cameras" dialog
 js/dom.js                    small DOM helpers
 js/wake-lock.js              keeps the screen on while a stream plays
+js/load-guard.js             warns and reloads when the page did not load completely; a classic script in <head>
 js/theme.js                  color theme; a classic script in <head>, so the page doesn't flash
 js/app.js                    entry point: grid, zoom, visibility, language
 tools/serve.mjs              tiny static HTTP server for local testing
@@ -121,6 +123,7 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 - Licznik u góry: ile kamer nadaje na żywo / ile jest wybranych (ile jest wszystkich).
 - Powiększenie jednej kamery, wybór liczby kolumn.
 - Strumienie spoza ekranu są wstrzymywane, zakończone transmisje są sprawdzane rzadko, a błędy ponawiane z rosnącym odstępem (od 10 s do 2 min) albo od razu po powrocie sieci: gdy zgłosi go przeglądarka albo gdy pierwsza kamera znów dostanie jakąkolwiek odpowiedź serwera (nawet 404 od kamery, która nie nadaje).
+- Gdy część strony się nie załaduje (np. jsDelivr nie odpowiada), pojawia się ostrzeżenie z przyciskiem *Odśwież teraz*, a strona sama odświeża się po 10 sekundach. Jeśli to nie pomoże, kolejne odliczania są dłuższe, do 2 minut.
 - *Pauza* / *Wznów*: zatrzymuje wszystkie strumienie i ich pobieranie bez przeładowania strony (zostaje ostatnia klatka), a potem wznawia od bieżącego momentu na żywo. W trybie iframe odtwarzacze są usuwane i ładowane od nowa.
 - *W tle karty*: domyślnie strumienie stają, gdy karta jest w tle albo okno jest zminimalizowane; *graj dalej* zostawia je włączone (Chrome potrzebuje najpierw jednego kliknięcia na stronie, patrz podpowiedź). Na telefonach i tabletach (także iPad) strumienie zostają wyciszone, więc przeglądarka może je i tak wstrzymać.
 - Ekran nie gaśnie, dopóki gra jakiś strumień (Screen Wake Lock API, jak na YouTube czy Twitchu), i może zgasnąć 30 s po zatrzymaniu ostatniego. Nie blokuje to ręcznego zablokowania ekranu ani zasad systemu. Na iPhonie i iPadzie strona dodana do ekranu początkowego wymaga do tego iOS 18.4 lub nowszego. W trybie iframe strona nie widzi, czy transmisja w środku się skończyła, więc ekran nie gaśnie, dopóki strona jest widoczna.

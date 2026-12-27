@@ -10,6 +10,8 @@ const Hls = globalThis.Hls;
 const hlsLoaded = typeof Hls !== 'undefined';
 const hlsSupported = hlsLoaded && Hls.isSupported();
 const nativeHls = document.createElement('video').canPlayType('application/vnd.apple.mpegurl') !== '';
+/** hls.js did not load, and the browser can't play HLS by itself: only iframe mode works. */
+export const hlsMissing = !hlsLoaded && !nativeHls;
 
 /**
  * Can "Background tab: keep playing" unmute the videos at an inaudible volume?
