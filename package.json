@@ -4,8 +4,6 @@
   "description": "Development tools only: the page itself has no npm dependencies.",
   "type": "module",
   "scripts": {
-    "build": "node tools/build-single-file.mjs",
-    "check": "node tools/build-single-file.mjs --check",
     "serve": "node tools/serve.mjs",
     "test": "playwright test"
   },

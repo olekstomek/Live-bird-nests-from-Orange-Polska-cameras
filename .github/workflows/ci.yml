@@ -10,17 +10,6 @@ permissions:
 
 # Actions are pinned to commit SHAs (a tag can be moved); the comment gives the version
 jobs:
-  single-file:
-    name: Single-file version up to date
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      # Also parses the joined script (node --check), so a broken join fails here
-      - run: node tools/build-single-file.mjs --check
-
   browser-tests:
     name: Browser tests (Playwright)
     runs-on: ubuntu-latest

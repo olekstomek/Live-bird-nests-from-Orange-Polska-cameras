@@ -4,12 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
-       (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
-       tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
+       (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
-  <!-- Installing the page as an app (PWA). The single-file version leaves these links out: it has no other files. -->
+  <!-- Installing the page as an app (PWA). -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -99,7 +98,7 @@
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.light.min.js"
           integrity="sha384-/BeMujhYypqhHfF/9NoUd/mu4azOqthJxhAorPzxz/v+J/NBslwnsuXAKDjKNGMv"
           crossorigin="anonymous"></script>
-  <!-- The app: ES modules, no build step. single-file/index.html is generated from these files (see README). -->
+  <!-- The app: ES modules, no build step. -->
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

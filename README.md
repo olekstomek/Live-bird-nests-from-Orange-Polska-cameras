@@ -4,7 +4,7 @@
 
 An unofficial page that shows all the bird nest cameras published by Orange Polska on [player.syntion.pl](https://player.syntion.pl/) at once. The page is available in Polish and English.
 
-**▶ Open the page: [olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/)** (single-file version: [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/))
+**▶ Open the page: [olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/)**
 
 ![The page with the grid of live cameras](docs/screenshot-en.jpg)
 
@@ -19,7 +19,7 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 - *Background tab*: by default the streams pause when the tab is in the background or the window is minimised; *keep playing* leaves them on (Chrome needs one click on the page first, see the tooltip). On phones and tablets (iPad too) the streams stay muted, so the browser may still pause them.
 - The screen stays on while a stream plays (Screen Wake Lock API, as YouTube or Twitch do), and may turn off again 30 s after the last one stops. It does not stop a manual lock or a system policy. On iPhone and iPad, a page added to the Home Screen needs iOS 18.4 or newer for this. In iframe mode the page can't see whether a stream inside has ended, so the screen stays on for as long as the page is visible.
 - Dark, light and automatic theme (the round icon button next to the language button). *Automatic* is the default and follows the system, also when it switches while the page is open. The camera tiles stay dark in both themes, as their texts lie over the video.
-- Can be installed as an app (PWA) with its own icon and window: in Chrome or Edge *Install* in the address bar or the menu, on iPhone and iPad *Share → Add to Home Screen*. It still needs the network: there is no service worker, as live streams have nothing to show offline. Only the main page is installable, not the single-file version.
+- Can be installed as an app (PWA) with its own icon and window: in Chrome or Edge *Install* in the address bar or the menu, on iPhone and iPad *Share → Add to Home Screen*. It still needs the network: there is no service worker, as live streams have nothing to show offline.
 - An "Info" dialog with the story of the cameras and its sources (the Orange press office blog).
 - Settings are stored only in the browser (`localStorage`, key `multiCamPrefs`).
 
@@ -46,11 +46,9 @@ js/dom.js                    small DOM helpers
 js/wake-lock.js              keeps the screen on while a stream plays
 js/theme.js                  color theme; a classic script in <head>, so the page doesn't flash
 js/app.js                    entry point: grid, zoom, visibility, language
-single-file/index.html       the same page in one file (GENERATED, do not edit)
-tools/build-single-file.mjs  generator of the single-file version
 tools/serve.mjs              tiny static HTTP server for local testing
 tools/check-streams.mjs      daily check of the real streams and of the source camera list
-tests/page.spec.mjs          browser tests (Playwright) of both versions
+tests/page.spec.mjs          browser tests (Playwright)
 tests/check-streams.spec.mjs tests of the daily check, with a fake network
 ```
 
@@ -58,36 +56,16 @@ The page is plain ES modules, with no build step and no npm dependencies. The on
 
 ## Running locally
 
-ES modules do not load from `file://`, so serve the multi-file version over HTTP:
+ES modules do not load from `file://`, so serve the page over HTTP:
 
 ```sh
 node tools/serve.mjs     # or: python3 -m http.server 8000
 # http://localhost:8000/
 ```
 
-The single-file version, `single-file/index.html`, also works when opened directly as a file.
-
 ## GitHub Pages
 
-The page is static, so in the repository settings choose **Settings → Pages → Build and deployment → Deploy from a branch**, branch `main`, folder `/ (root)`. The `.nojekyll` file turns off Jekyll processing. The page is published at [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/), and the single-file version at [/single-file/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/).
-
-## Keeping the single-file version in sync
-
-The files in the root folder (`index.html`, `css/`, `js/`) are the source of truth. `single-file/index.html` is generated from them: the CSS goes into a `<style>` tag, and the modules are joined in dependency order into one `<script type="module">` (with the `import` statements and `export` keywords removed). `js/theme.js`, a classic script, is inlined on its own in `<head>`. The links to the manifest and the icons are left out.
-
-After every change:
-
-```sh
-node tools/build-single-file.mjs          # regenerates single-file/index.html
-node tools/build-single-file.mjs --check  # only checks that it is up to date
-```
-
-Two rules keep the joining working (the generator checks both and stops with an error):
-
-1. Top-level names must be unique across all modules. On top of a quick name check, the generator parses the joined script with `node --check`, so any duplicate declaration is caught.
-2. Imports only in the form `import { a, b } from './file.js';`, with no `as` aliases, no `export default` and no `import *`.
-
-The generator also adds the SHA-256 hashes of the inlined `<script>`s and `<style>` to the CSP of the single-file version.
+The page is static, so in the repository settings choose **Settings → Pages → Build and deployment → Deploy from a branch**, branch `main`, folder `/ (root)`. The `.nojekyll` file turns off Jekyll processing. The page is published at [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/).
 
 ## Tests and CI
 
@@ -97,9 +75,9 @@ npx playwright install chromium
 npm test
 ```
 
-The browser tests open both versions of the page in Chromium, with the Orange CDN and player.syntion.pl mocked, so they don't depend on which cameras are on air. They check that the page loads with no JavaScript errors and no CSP violations, the retry after a missing stream and its countdown, the restart when the network is back, the camera dialog and saved preferences, the language switch, the color theme, zoom, iframe mode and whether Chrome finds the page installable.
+The browser tests open the page in Chromium, with the Orange CDN and player.syntion.pl mocked, so they don't depend on which cameras are on air. They check that the page loads with no JavaScript errors and no CSP violations, the retry after a missing stream and its countdown, the restart when the network is back, the camera dialog and saved preferences, the language switch, the color theme, zoom, iframe mode and whether Chrome finds the page installable.
 
-The `.github/workflows/ci.yml` workflow runs on every pull request and on pushes to `main`: one job checks that the single-file version is up to date (`--check`), the other runs the browser tests.
+The `.github/workflows/ci.yml` workflow runs the browser tests on every pull request and on pushes to `main`.
 
 ## Daily check of the streams
 
@@ -114,7 +92,7 @@ The same check runs locally with `node tools/check-streams.mjs`. In a public rep
 
 ## Adding a camera
 
-Add an entry to `CAMERAS` in `js/config.js` (`name`, the stream `id` from player.syntion.pl, and `page` or `null`), then run `node tools/build-single-file.mjs`. Users will see the new camera enabled, at the end of the list.
+Add an entry to `CAMERAS` in `js/config.js` (`name`, the stream `id` from player.syntion.pl, and `page` or `null`). Users will see the new camera enabled, at the end of the list.
 
 ## Ideas and issues
 
@@ -132,7 +110,7 @@ This page is not affiliated with Orange Polska. The streams come straight from O
 
 Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazdach ptaków udostępnianych przez Orange Polska na [player.syntion.pl](https://player.syntion.pl/). Strona jest po polsku i po angielsku.
 
-**▶ Otwórz stronę: [olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/)** (wersja jednoplikowa: [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/))
+**▶ Otwórz stronę: [olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/)**
 
 ![Strona z siatką kamer na żywo](docs/screenshot-pl.jpg)
 
@@ -147,7 +125,7 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 - *W tle karty*: domyślnie strumienie stają, gdy karta jest w tle albo okno jest zminimalizowane; *graj dalej* zostawia je włączone (Chrome potrzebuje najpierw jednego kliknięcia na stronie, patrz podpowiedź). Na telefonach i tabletach (także iPad) strumienie zostają wyciszone, więc przeglądarka może je i tak wstrzymać.
 - Ekran nie gaśnie, dopóki gra jakiś strumień (Screen Wake Lock API, jak na YouTube czy Twitchu), i może zgasnąć 30 s po zatrzymaniu ostatniego. Nie blokuje to ręcznego zablokowania ekranu ani zasad systemu. Na iPhonie i iPadzie strona dodana do ekranu początkowego wymaga do tego iOS 18.4 lub nowszego. W trybie iframe strona nie widzi, czy transmisja w środku się skończyła, więc ekran nie gaśnie, dopóki strona jest widoczna.
 - Motyw ciemny, jasny i automatyczny (przycisk z okrągłą ikoną obok przycisku języka). *Automatyczny* jest domyślny i działa jak w systemie, także gdy system przełączy się przy otwartej stronie. Kafelki kamer są ciemne w obu motywach, bo ich napisy leżą na obrazie.
-- Można ją zainstalować jak aplikację (PWA), z własną ikoną i oknem: w Chrome lub Edge *Zainstaluj* w pasku adresu albo w menu, na iPhonie i iPadzie *Udostępnij → Do ekranu początkowego*. Nadal potrzebuje sieci: nie ma service workera, bo transmisje na żywo nie mają czego pokazać offline. Instalować można tylko stronę główną, nie wersję jednoplikową.
+- Można ją zainstalować jak aplikację (PWA), z własną ikoną i oknem: w Chrome lub Edge *Zainstaluj* w pasku adresu albo w menu, na iPhonie i iPadzie *Udostępnij → Do ekranu początkowego*. Nadal potrzebuje sieci: nie ma service workera, bo transmisje na żywo nie mają czego pokazać offline.
 - Okno „Info” z historią kamer i źródłami (blog Biura Prasowego Orange).
 - Ustawienia zapisuje tylko przeglądarka (`localStorage`, klucz `multiCamPrefs`).
 
@@ -161,36 +139,16 @@ Opis plików jest w [części angielskiej](#structure). Strona to zwykłe moduł
 
 ## Uruchomienie lokalnie
 
-Moduły ES nie działają z `file://`, więc wersję wieloplikową trzeba podać przez serwer HTTP:
+Moduły ES nie działają z `file://`, więc stronę trzeba podać przez serwer HTTP:
 
 ```sh
 node tools/serve.mjs     # albo: python3 -m http.server 8000
 # http://localhost:8000/
 ```
 
-Wersja jednoplikowa `single-file/index.html` działa także po zwykłym otwarciu pliku w przeglądarce.
-
 ## GitHub Pages
 
-Strona jest statyczna, więc wystarczy w ustawieniach repozytorium: **Settings → Pages → Build and deployment → Deploy from a branch**, gałąź `main`, folder `/ (root)`. Plik `.nojekyll` wyłącza przetwarzanie przez Jekyll. Strona jest opublikowana pod [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/), a wersja jednoplikowa pod [/single-file/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/single-file/).
-
-## Wersja jednoplikowa i jak trzymać ją w zgodzie
-
-Źródłem prawdy są pliki w katalogu głównym (`index.html`, `css/`, `js/`). Plik `single-file/index.html` jest z nich generowany: CSS jest wklejany do `<style>`, a moduły są sklejane w kolejności zależności w jeden `<script type="module">` (bez instrukcji `import` i słów `export`). `js/theme.js` to zwykły skrypt, wklejany osobno w `<head>`. Linki do manifestu i ikon są pomijane.
-
-Po każdej zmianie:
-
-```sh
-node tools/build-single-file.mjs          # odświeża single-file/index.html
-node tools/build-single-file.mjs --check  # tylko sprawdza, czy jest aktualny
-```
-
-Dwie zasady, żeby sklejanie działało (generator sprawdza obie i przerywa z błędem):
-
-1. Nazwy na najwyższym poziomie modułów muszą być unikalne we wszystkich plikach. Oprócz szybkiego sprawdzenia nazw generator parsuje sklejony skrypt przez `node --check`, więc wyłapie każdą podwójną deklarację.
-2. Importy tylko w postaci `import { a, b } from './plik.js';`, bez aliasów `as`, bez `export default` i `import *`.
-
-Generator dopisuje też do CSP wersji jednoplikowej skróty SHA-256 wklejonych `<script>` i `<style>`.
+Strona jest statyczna, więc wystarczy w ustawieniach repozytorium: **Settings → Pages → Build and deployment → Deploy from a branch**, gałąź `main`, folder `/ (root)`. Plik `.nojekyll` wyłącza przetwarzanie przez Jekyll. Strona jest opublikowana pod [https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/](https://olekstomek.github.io/Live-bird-nests-from-Orange-Polska-cameras/).
 
 ## Testy i CI
 
@@ -200,9 +158,9 @@ npx playwright install chromium
 npm test
 ```
 
-Testy w przeglądarce otwierają obie wersje strony w Chromium, z podstawionym CDN Orange i player.syntion.pl, więc nie zależą od tego, które kamery akurat nadają. Sprawdzają, że strona ładuje się bez błędów JavaScript i bez naruszeń CSP, ponawianie po brakującym strumieniu i odliczanie do niego, ponowny start po powrocie sieci, okno „Kamery” i zapamiętane ustawienia, przełączanie języka, motyw, powiększenie, tryb iframe i to, czy Chrome uznaje stronę za możliwą do zainstalowania.
+Testy w przeglądarce otwierają stronę w Chromium, z podstawionym CDN Orange i player.syntion.pl, więc nie zależą od tego, które kamery akurat nadają. Sprawdzają, że strona ładuje się bez błędów JavaScript i bez naruszeń CSP, ponawianie po brakującym strumieniu i odliczanie do niego, ponowny start po powrocie sieci, okno „Kamery” i zapamiętane ustawienia, przełączanie języka, motyw, powiększenie, tryb iframe i to, czy Chrome uznaje stronę za możliwą do zainstalowania.
 
-Workflow `.github/workflows/ci.yml` działa przy każdym PR i pushu do `main`: jedno zadanie sprawdza, czy wersja jednoplikowa jest aktualna (`--check`), drugie uruchamia testy w przeglądarce.
+Workflow `.github/workflows/ci.yml` uruchamia testy w przeglądarce przy każdym PR i pushu do `main`.
 
 ## Codzienne sprawdzanie strumieni
 
@@ -217,7 +175,7 @@ To samo sprawdzenie lokalnie: `node tools/check-streams.mjs`. W publicznym repoz
 
 ## Dodanie kamery
 
-Dopisz wpis do `CAMERAS` w `js/config.js` (`name`, `id` strumienia z player.syntion.pl, `page` albo `null`), potem `node tools/build-single-file.mjs`. Nowa kamera pojawi się u użytkowników włączona, na końcu listy.
+Dopisz wpis do `CAMERAS` w `js/config.js` (`name`, `id` strumienia z player.syntion.pl, `page` albo `null`). Nowa kamera pojawi się u użytkowników włączona, na końcu listy.
 
 ## Pomysły i problemy
 
