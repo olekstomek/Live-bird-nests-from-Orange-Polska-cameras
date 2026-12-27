@@ -7,9 +7,11 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-9GqSU4yPd3NcGFF40ZAAtRZXVmupPGkhww35iYvfP3o=' 'sha256-mIl9labUNWS6pQNkO5ORz7pFlnCaNgfW4w8+8H3kXL4='; style-src 'self' 'sha256-xOdbfjSMWuuT6BbiIe4kP6T5LDOYYdykcmcA5MPy6/8='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-ClhE1Lgri+k/eb+QkHxQ22sBit6DBYUmOUCPKKRvLY4=' 'sha256-mIl9labUNWS6pQNkO5ORz7pFlnCaNgfW4w8+8H3kXL4='; style-src 'self' 'sha256-xOdbfjSMWuuT6BbiIe4kP6T5LDOYYdykcmcA5MPy6/8='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
+  <!-- Color of the browser's or app's bar: js/theme.js keeps it in step with the theme -->
+  <meta name="theme-color" content="#111315">
   <!-- Not a module and before the stylesheet: sets the color theme before anything is drawn -->
   <script>
     // Color theme: dark, light, or auto (follows the system). A classic script in <head>, not a module: modules run
@@ -19,9 +21,14 @@
     (() => {
       const THEMES = ['auto', 'light', 'dark'];
       const systemLight = matchMedia('(prefers-color-scheme: light)');
+      // <meta name="theme-color">: the bar of the browser or of the installed app. Same as --bg in css/style.css,
+      // which has not loaded yet when this runs.
+      const BAR_COLORS = { dark: '#111315', light: '#f1f3f5' };
       let choice = 'auto';
       const apply = () => {
-        document.documentElement.dataset.theme = choice !== 'auto' ? choice : systemLight.matches ? 'light' : 'dark';
+        const theme = choice !== 'auto' ? choice : systemLight.matches ? 'light' : 'dark';
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content = BAR_COLORS[theme];
       };
       window.pageTheme = {
         get choice() { return choice; },
