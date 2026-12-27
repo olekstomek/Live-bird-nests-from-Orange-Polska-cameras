@@ -1,4 +1,4 @@
-// Browser tests of both versions of the page (index.html and single-file/index.html). See tests/page.spec.mjs.
+// Browser tests of the page. See tests/page.spec.mjs.
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4173;
