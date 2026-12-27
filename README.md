@@ -11,7 +11,7 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 ## Features
 
 - A grid of cameras, played straight from HLS (`.m3u8`) with [hls.js](https://github.com/video-dev/hls.js), or in iframe mode through the player.syntion.pl pages.
-- A "Cameras" dialog: pick cameras and set their order (arrow buttons or mouse drag and drop). *Remember for the next visit* (on by default) saves them in the browser; switched off, every visit starts with all the cameras in the default order.
+- A "Cameras" dialog: pick cameras and set their order (arrow buttons or mouse drag and drop). *Remember for the next visit* (on by default) saves them in the browser; switched off, every visit starts with all the cameras in the default order. Cameras that are off air are marked *not streaming*: each time the dialog opens, the page checks the playlist of every camera (one small request each, also during *Pause*).
 - The counter at the top: how many cameras are live / how many are selected (how many there are in total).
 - Zoom into a single camera, choose the number of columns.
 - Streams that are off screen are paused, ended streams are checked rarely, and errors are retried with a growing delay (10 s up to 2 min), or at once when the network is back: when the browser reports it, or when the first camera gets any answer from the server again (even a 404 from a camera that is off).
@@ -35,6 +35,7 @@ js/config.js                 camera list (CAMERAS) and settings; add new cameras
 js/i18n.js                   PL/EN texts and the current language
 js/info.js                   Info dialog content and sources
 js/tile.js                   camera tile: player, states, retries, start queue
+js/camera-status.js          checks whether a camera is on air
 js/selection.js              camera selection and order
 js/camera-dialog.js          the "Cameras" dialog
 js/dom.js                    small DOM helpers
@@ -121,7 +122,7 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 ## Co potrafi
 
 - Siatka z kamerami, odtwarzanymi bezpośrednio z HLS (`.m3u8`) przez [hls.js](https://github.com/video-dev/hls.js) albo w trybie iframe przez strony player.syntion.pl.
-- Okno „Kamery”: wybór kamer i ich kolejność (strzałki albo przeciąganie myszą). *Zapamiętaj wybór na następną wizytę* (domyślnie włączone) zapisuje je w przeglądarce; po wyłączeniu każda wizyta zaczyna się od wszystkich kamer w domyślnej kolejności.
+- Okno „Kamery”: wybór kamer i ich kolejność (strzałki albo przeciąganie myszą). *Zapamiętaj wybór na następną wizytę* (domyślnie włączone) zapisuje je w przeglądarce; po wyłączeniu każda wizyta zaczyna się od wszystkich kamer w domyślnej kolejności. Kamery, które nie nadają, mają znacznik *nie nadaje*: przy każdym otwarciu okna strona sprawdza playlistę każdej kamery (po jednym małym zapytaniu, także podczas *Pauzy*).
 - Licznik u góry: ile kamer nadaje na żywo / ile jest wybranych (ile jest wszystkich).
 - Powiększenie jednej kamery, wybór liczby kolumn.
 - Strumienie spoza ekranu są wstrzymywane, zakończone transmisje są sprawdzane rzadko, a błędy ponawiane z rosnącym odstępem (od 10 s do 2 min) albo od razu po powrocie sieci: gdy zgłosi go przeglądarka albo gdy pierwsza kamera znów dostanie jakąkolwiek odpowiedź serwera (nawet 404 od kamery, która nie nadaje).

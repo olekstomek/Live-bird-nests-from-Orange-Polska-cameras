@@ -290,6 +290,45 @@ for (const [version, url] of Object.entries(PAGES)) {
       expect(problems).toEqual([]);
     });
 
+    test('the camera dialog marks the cameras that are not streaming, also those not selected', async ({ page }) => {
+      const problems = await watchProblems(page);
+      const [ended, missing, unreachable] = CAMERAS;
+      let endedIsBack = false;
+      await page.addInitScript(([key, off]) => localStorage.setItem(key, JSON.stringify({ off })),
+        [PREFS_KEY, CAMERAS.slice(1).map(c => c.id)]);
+      await mockLiveStreams(page);
+      await page.route(/\.m3u8$/, route => {
+        const reqUrl = route.request().url();
+        const headers = { 'Access-Control-Allow-Origin': '*' };
+        if (reqUrl.includes(ended.id) && !endedIsBack) return route.fulfill({ status: 200, headers, body: ENDED_PLAYLIST });
+        if (reqUrl.includes(missing.id)) return route.fulfill({ status: 404, headers, body: 'Not found' });
+        if (reqUrl.includes(unreachable.id)) return route.abort('connectionfailed');
+        return route.fallback();
+      });
+      await page.goto(url);
+      const row = cam => page.locator(`#camList li[data-id="${cam.id}"]`);
+      const badges = page.locator('#camList .status:visible');
+      await page.locator('#camsBtn').click();
+      // Only these two: no answer at all (the third camera) says nothing about the camera
+      await expect(badges).toHaveText(['not streaming', 'not streaming']);
+      await expect(row(ended).locator('.status')).toHaveAttribute('title', 'Stream ended');
+      await expect(row(missing).locator('.status')).toHaveAttribute('title', 'No signal (404)');
+      await expect(row(missing).getByRole('checkbox')).toHaveAccessibleName(`${missing.name} not streaming`);
+      // The results came in without moving the focus, and stay when the list is rendered again
+      await expect(row(ended).getByRole('checkbox')).toBeFocused();
+      await row(missing).getByRole('checkbox').check();
+      await expect(badges).toHaveCount(2);
+
+      // Checked again each time the dialog opens
+      await page.keyboard.press('Escape');
+      endedIsBack = true;
+      await page.locator('#camsBtn').click();
+      await expect(badges).toHaveCount(1);
+      await expect(row(missing).locator('.status')).toBeVisible();
+      // The two deliberate failures are logged by the browser itself; nothing else may be
+      expect(problems.filter(p => !/Failed to load resource/.test(p))).toEqual([]);
+    });
+
     test('"Remember for the next visit" switched off keeps the selection for this visit only', async ({ page }) => {
       await mockStreams(page);
       await page.goto(url);

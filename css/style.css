@@ -14,7 +14,7 @@
   --hover: rgba(255,255,255,.04);
 }
 /* Light palette. data-theme is always "dark" or "light": js/theme.js resolves "auto".
-   The state colors are only used on the tiles. The orange is darker, to be readable as text on white. */
+   The other state colors are only used on the tiles. The orange is darker, to be readable as text on white. */
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #f1f3f5;
@@ -22,6 +22,7 @@
   --border: #cdd2d8;
   --text: #1b1e21;
   --muted: #5a6067;
+  --err: #c5221f;
   --accent: #b85000;
   --header: rgba(255,255,255,.92);
   --hover: rgba(0,0,0,.05);
@@ -147,7 +148,10 @@ body.focus .tile.focused video { object-fit: contain; }
 .cam-list .pos { width: 2.2em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
 .cam-list .handle { width: 1em; text-align: center; cursor: grab; color: var(--muted); user-select: none; flex: none; }
 .cam-list label { flex: 1; display: flex; gap: 8px; align-items: center; cursor: pointer; min-width: 0; }
-.cam-list label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cam-list .cam-text { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; } /* phones: the status goes below the name */
+.cam-list .cam-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cam-list .status { flex: none; padding: 0 7px; border: 1px solid; border-radius: 9px; font-size: 11px; color: var(--err); }
+.cam-list .status[hidden] { display: none; }
 .cam-list button { padding: 2px 9px; flex: none; }
 .cam-list button:disabled { opacity: .3; cursor: default; border-color: var(--border); }
 /* Touch screens: bigger arrow buttons (finger-sized targets) */

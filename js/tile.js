@@ -3,6 +3,7 @@
 import { STREAM_BASE, PAGE_BASE, HLS_CONFIG, RETRY_MIN_MS, RETRY_MAX_MS, RETRY_JITTER, START_STAGGER_MS,
   STALL_MIN_MS, ENDED_CHECK_MS, BG_VOLUME, LIVE_CATCH_UP_S } from './config.js';
 import { tr, camName } from './i18n.js';
+import { checkStream } from './camera-status.js';
 
 // hls.js is loaded as a classic <script> (with SRI) before the modules, so it is a global here
 const Hls = globalThis.Hls;
@@ -311,11 +312,7 @@ export class CameraTile {
     const gen = this.gen;
     this.endedTimer = setTimeout(async () => {
       this.endedTimer = null;
-      let resumed = false;
-      try {
-        const r = await fetch(this.streamUrl, { cache: 'no-store' });
-        resumed = r.ok && !(await r.text()).includes('#EXT-X-ENDLIST');
-      } catch { /* still treated as ended */ }
+      const resumed = await checkStream(this.cam.id) === 'live'; // an error or no answer: still treated as ended
       if (gen !== this.gen) return;  // a reload happened in the meantime
       if (resumed) this.start(); else this.markEnded();
     }, ENDED_CHECK_MS);
