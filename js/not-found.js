@@ -27,6 +27,13 @@ function tick() {
 tick();
 $('left').hidden = $('stay').hidden = false;
 
+// The link stays out of the history too, for the same reason. With a modifier key it opens a new tab or window as usual.
+$('home').addEventListener('click', e => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  location.replace(e.currentTarget.href);
+});
+
 $('stay').addEventListener('click', () => {
   clearTimeout(timer);
   $('left').hidden = $('stay').hidden = true;

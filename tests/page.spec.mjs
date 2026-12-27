@@ -1137,6 +1137,7 @@ test('404.html: the saved language and theme, "Stay here" and the link', async (
   await mockStreams(page);
   await page.clock.install();
   await page.addInitScript(key => localStorage.setItem(key, JSON.stringify({ lang: 'pl', theme: 'light' })), PREFS_KEY);
+  await page.goto('/icons/icon.svg'); // any page to go back to
   await page.goto('/no/such/page');
   await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -1147,6 +1148,12 @@ test('404.html: the saved language and theme, "Stay here" and the link', async (
   await expect(home).toBeFocused();
   await page.clock.runFor(30_000);
   await expect(page).toHaveURL('/no/such/page');
+  // With Ctrl (Cmd on a Mac) the link opens a new tab, and this page stays
+  const [tab] = await Promise.all([page.context().waitForEvent('page'), home.click({ modifiers: ['ControlOrMeta'] })]);
+  await tab.close();
+  await expect(page).toHaveURL('/no/such/page');
   await home.click();
   await expect(page).toHaveURL('/');
+  await page.goBack(); // not to 404.html, which would count down again
+  await expect(page).toHaveURL('/icons/icon.svg');
 });

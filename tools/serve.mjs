@@ -27,7 +27,8 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(body);
   } catch {
+    const page = await readFile(join(ROOT, '404.html')).catch(() => 'Not found'); // without the file, don't crash
     res.writeHead(404, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' });
-    res.end(await readFile(join(ROOT, '404.html')));
+    res.end(page);
   }
 }).listen(PORT, () => console.log(`Serving ${ROOT} at http://localhost:${PORT}/`));
