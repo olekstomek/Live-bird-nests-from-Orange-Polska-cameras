@@ -57,6 +57,11 @@ export const I18N = {
     noHlsLib: 'Nie udało się wczytać biblioteki hls.js (CDN zablokowany lub niedostępny).',
     retry: (why, s) => `${why}. Ponowię za ${s} s.`,
     ended: time => `Transmisja zakończona. Sprawdzę ponownie ok. ${time}.`,
+    // 404.html
+    nfTitle: 'Nie ma takiej strony',
+    nfReason: 'Pod tym adresem nic nie ma. Wszystkie kamery są na stronie głównej.',
+    nfLeft: s => `Automatyczne przejście za ${s} s.`,
+    nfHome: 'Przejdź do kamer', nfStay: 'Zostań tutaj',
   },
   en: {
     locale: 'en-GB',
@@ -112,6 +117,11 @@ export const I18N = {
     noHlsLib: 'Could not load the hls.js library (CDN blocked or unavailable).',
     retry: (why, s) => `${why}. Retrying in ${s} s.`,
     ended: time => `Stream ended. Will check again around ${time}.`,
+    // 404.html
+    nfTitle: 'Page not found',
+    nfReason: 'There is nothing at this address. All the cameras are on the main page.',
+    nfLeft: s => `Going there automatically in ${s} s.`,
+    nfHome: 'Go to the cameras', nfStay: 'Stay here',
   },
 };
 

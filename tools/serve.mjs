@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Minimal static file server for local testing (ES modules don't load from file://). No dependencies.
 //   node tools/serve.mjs [port]   → http://localhost:8000/
+// Like GitHub Pages, it answers unknown addresses with 404.html.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
@@ -26,6 +27,8 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(body);
   } catch {
-    res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
+    const page = await readFile(join(ROOT, '404.html')).catch(() => 'Not found'); // without the file, don't crash
+    res.writeHead(404, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-store' });
+    res.end(page);
   }
 }).listen(PORT, () => console.log(`Serving ${ROOT} at http://localhost:${PORT}/`));
