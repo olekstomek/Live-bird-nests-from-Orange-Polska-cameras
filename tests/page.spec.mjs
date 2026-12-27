@@ -366,6 +366,78 @@ for (const [version, url] of Object.entries(PAGES)) {
       await expect(page.locator('#langBtn')).toHaveText('EN');
     });
 
+    test('the theme follows the system until light or dark is picked, and the choice is remembered', async ({ page }) => {
+      const problems = await watchProblems(page);
+      await mockStreams(page);
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.goto(url);
+      const html = page.locator('html'), btn = page.locator('#themeBtn');
+      const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      const DARK = 'rgb(17, 19, 21)', LIGHT = 'rgb(241, 243, 245)';
+      await expect(btn).toHaveAccessibleName(/^Theme: automatic/);
+      expect(await background()).toBe(DARK);
+      await page.emulateMedia({ colorScheme: 'light' });   // the system switches while the page is open
+      await expect(html).toHaveAttribute('data-theme', 'light');
+      expect(await background()).toBe(LIGHT);
+
+      await btn.click();   // the first click is always visible: from automatic to the opposite of the system theme
+      await expect(btn).toHaveAccessibleName('Theme: dark. Click to change to: light');
+      await expect(btn.locator('svg:visible')).toHaveClass('dark');
+      expect(await background()).toBe(DARK);
+      await page.reload();
+      await expect(btn).toHaveAccessibleName(/^Theme: dark/);
+      await expect(html).toHaveAttribute('data-theme', 'dark');
+
+      await btn.click();
+      await expect(btn).toHaveAccessibleName(/^Theme: light/);
+      await expect(html).toHaveAttribute('data-theme', 'light');
+      await btn.click();   // back to automatic
+      await page.reload();
+      await expect(btn).toHaveAccessibleName('Theme: automatic (as in the system). Click to change to: dark');
+      await page.emulateMedia({ colorScheme: 'dark' });   // the next theme changes with the system
+      await expect(btn).toHaveAccessibleName('Theme: automatic (as in the system). Click to change to: light');
+      expect(problems).toEqual([]);
+    });
+
+    test('the saved theme is applied before the page is drawn', async ({ page }) => {
+      await mockStreams(page);
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.addInitScript(key => {
+        localStorage.setItem(key, JSON.stringify({ theme: 'light' }));
+        // The theme at the moment <body> appears; the app itself (a module) runs only after the whole page is parsed
+        new MutationObserver((_, observer) => {
+          if (!document.body) return;
+          window.themeAtBody = document.documentElement.dataset.theme;
+          observer.disconnect();
+        }).observe(document, { childList: true, subtree: true });
+      }, PREFS_KEY);
+      await page.goto(url);
+      expect(await page.evaluate(() => window.themeAtBody)).toBe('light');
+    });
+
+    test('the theme picked in one tab is followed by the others', async ({ page, context }) => {
+      const other = await context.newPage();
+      for (const p of [page, other]) {
+        await mockStreams(p);
+        await p.emulateMedia({ colorScheme: 'dark' });
+        await p.goto(url);
+      }
+      await page.locator('#themeBtn').click();
+      await expect(other.locator('html')).toHaveAttribute('data-theme', 'light');
+      await other.locator('#cols').selectOption('3');   // a save in the other tab doesn't undo it
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    });
+
+    test('in the light theme the tiles stay dark, with light texts', async ({ page }) => {
+      await mockStreams(page);
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.goto(url);
+      const colors = await tiles(page).first().evaluate(t =>
+        [getComputedStyle(t).backgroundColor, getComputedStyle(t.querySelector('.name')).color]);
+      expect(colors).toEqual(['rgb(27, 30, 33)', 'rgb(232, 234, 237)']);
+    });
+
     test('zoom in and back with Escape', async ({ page }) => {
       await mockStreams(page);
       await page.goto(url);

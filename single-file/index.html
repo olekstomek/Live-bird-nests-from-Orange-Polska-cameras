@@ -7,11 +7,42 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-H+kGRE4KTILdNp7xYAWdI5lN5cQf+ggbU4nv0dosSEg='; style-src 'self' 'sha256-vzmq6rS2vwxzkad7ZRJnVNt4Qzu19TJGhD+ia5CXCHI='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-9GqSU4yPd3NcGFF40ZAAtRZXVmupPGkhww35iYvfP3o=' 'sha256-mIl9labUNWS6pQNkO5ORz7pFlnCaNgfW4w8+8H3kXL4='; style-src 'self' 'sha256-xOdbfjSMWuuT6BbiIe4kP6T5LDOYYdykcmcA5MPy6/8='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
+  <!-- Not a module and before the stylesheet: sets the color theme before anything is drawn -->
+  <script>
+    // Color theme: dark, light, or auto (follows the system). A classic script in <head>, not a module: modules run
+    // after the page is parsed, and a page that starts dark and then turns light (or the other way round) flashes.
+    // It sets <html data-theme="dark|light">, which picks the palette in css/style.css.
+    // app.js handles the button and saves the choice; it uses window.pageTheme from here.
+    (() => {
+      const THEMES = ['auto', 'light', 'dark'];
+      const systemLight = matchMedia('(prefers-color-scheme: light)');
+      let choice = 'auto';
+      const apply = () => {
+        document.documentElement.dataset.theme = choice !== 'auto' ? choice : systemLight.matches ? 'light' : 'dark';
+      };
+      window.pageTheme = {
+        get choice() { return choice; },
+        set choice(value) { choice = THEMES.includes(value) ? value : 'auto'; apply(); },
+        /** What a click on the button switches to. From "auto" it is the opposite of the system theme, so the click is visible. */
+        get next() {
+          const order = systemLight.matches ? ['auto', 'dark', 'light'] : ['auto', 'light', 'dark'];
+          return order[(order.indexOf(choice) + 1) % order.length];
+        },
+      };
+      systemLight.addEventListener('change', apply);
+      let saved;
+      // The key is PREFS_KEY from config.js, which a classic script can't import
+      try { saved = JSON.parse(localStorage.getItem('multiCamPrefs'))?.theme; } catch { /* corrupted or blocked: auto */ }
+      window.pageTheme.choice = saved;
+    })();
+  </script>
   <style>
-    :root {
+    /* Dark palette. Also set on every tile: a tile is a screen with texts over the video, so it stays dark in the light theme */
+    :root, .tile {
+      color-scheme: dark; /* checkboxes, lists and scrollbars drawn by the browser */
       --bg: #111315;
       --tile: #1b1e21;
       --border: #2c3035;
@@ -21,6 +52,21 @@
       --warn: #ffb020;
       --err: #ff453a;
       --accent: #ff7900; /* orange */
+      --header: rgba(17,19,21,.92);
+      --hover: rgba(255,255,255,.04);
+    }
+    /* Light palette. data-theme is always "dark" or "light": js/theme.js resolves "auto".
+       The state colors are only used on the tiles. The orange is darker, to be readable as text on white. */
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f1f3f5;
+      --tile: #ffffff;
+      --border: #cdd2d8;
+      --text: #1b1e21;
+      --muted: #5a6067;
+      --accent: #b85000;
+      --header: rgba(255,255,255,.92);
+      --hover: rgba(0,0,0,.05);
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -29,15 +75,15 @@
     header {
       position: sticky; top: 0; z-index: 10;
       display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
-      padding: 8px 12px; background: rgba(17,19,21,.92); backdrop-filter: blur(6px);
+      padding: 8px 12px; background: var(--header); backdrop-filter: blur(6px);
       border-bottom: 1px solid var(--border);
     }
     header h1 { font-size: 15px; margin: 0; font-weight: 600; }
     header h1 .brand { color: var(--accent); }
-    header .aside { display: flex; gap: 10px; align-items: center; }
+    header .aside { display: flex; gap: 6px; align-items: center; }
     header .aside a { color: var(--muted); text-decoration: none; white-space: nowrap; }
     header .aside a:hover { color: var(--text); text-decoration: underline; }
-    header .summary { color: var(--muted); }
+    header .summary { color: var(--muted); font-variant-numeric: tabular-nums; } /* same width for 14 and 15: no re-wrapping */
     header .controls { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     select, button {
       background: var(--tile); color: var(--text); border: 1px solid var(--border);
@@ -51,6 +97,11 @@
     #playBtn[data-act="play"]::before { border: 0; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
     /* High contrast mode replaces background colors, which would hide the triangle */
     @media (forced-colors: active) { #playBtn[data-act="play"]::before { forced-color-adjust: none; background: ButtonText; } }
+    /* Theme button: one icon per choice, only the current one is shown */
+    #themeBtn { display: inline-flex; align-items: center; align-self: stretch; padding: 4px 6px; }
+    #themeBtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    #themeBtn .solid { fill: currentColor; stroke: none; }
+    #themeBtn:not([data-choice="auto"]) .auto, #themeBtn:not([data-choice="light"]) .light, #themeBtn:not([data-choice="dark"]) .dark { display: none; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
     /* Grid: auto-fill instead of a fixed 4 columns; min(…, 100%) keeps it from overflowing on narrow phones */
@@ -68,9 +119,10 @@
 
     .tile {
       position: relative; aspect-ratio: 16 / 9;
-      background: var(--tile); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+      background: var(--tile); color: var(--text); border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
     }
     .tile video, .tile iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; background: #000; }
+    .tile iframe { color-scheme: normal; } /* as in the player pages; a mismatch would put a white background under them */
     .tile .bar {
       position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 6px;
       padding: 6px 8px; background: linear-gradient(rgba(0,0,0,.65), transparent);
@@ -128,7 +180,7 @@
     .cam-list ol + h3, .cam-list ul + h3 { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 6px; }
     .cam-list .none { margin: 0; padding: 3px 6px; color: var(--muted); font-size: 12px; }
     .cam-list li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 6px; }
-    .cam-list li:hover { background: rgba(255,255,255,.04); }
+    .cam-list li:hover { background: var(--hover); }
     .cam-list li.off label { color: var(--muted); }
     .cam-list button[hidden] { display: none; }
     .cam-list li.dragging { opacity: .4; }
@@ -189,6 +241,11 @@
       <button id="reload" type="button" data-i18n="reload">Odśwież wszystkie</button>
     </div>
     <div class="aside">
+      <button id="themeBtn" type="button" data-choice="auto">
+        <svg class="auto" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path class="solid" d="M8 1.75a6.25 6.25 0 0 1 0 12.5z"/></svg>
+        <svg class="light" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3"/></svg>
+        <svg class="dark" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A6 6 0 0 1 6.4 2.5a6 6 0 1 0 7.1 7.1z"/></svg>
+      </button>
       <button id="langBtn" type="button" lang="en" title="Switch to English">EN</button>
       <a id="reflink" href="https://mikr.us/?r=olekstomek" target="_blank" rel="noopener sponsored"
          data-i18n="reflink" data-i18n-title="reflinkTitle"
@@ -310,6 +367,8 @@
         bg: 'W tle karty', bgPause: 'wstrzymaj', bgPlay: 'graj dalej',
         bgTitle: 'Co robią strumienie, gdy karta jest w tle albo okno jest zminimalizowane. Granie w tle zużywa transfer jak na widocznej stronie i działa po pierwszym kliknięciu na stronie. Na telefonach i tabletach (także iPad) strumienie zostają wyciszone, więc przeglądarka może je wstrzymać.',
         reload: 'Odśwież wszystkie',
+        themes: { auto: 'automatyczny (jak w systemie)', light: 'jasny', dark: 'ciemny' },
+        themeBtn: (now, next) => `Motyw: ${now}. Kliknij, żeby zmienić na: ${next}`,
         pauseAll: 'Pauza', playAll: 'Wznów',
         pauseAllTitle: 'Zatrzymaj wszystkie strumienie i ich pobieranie, bez przeładowania strony',
         playAllTitle: 'Wznów wszystkie strumienie od bieżącego momentu na żywo',
@@ -362,6 +421,8 @@
         bg: 'Background tab', bgPause: 'pause', bgPlay: 'keep playing',
         bgTitle: 'What the streams do while the tab is in the background or the window is minimised. Playing in the background uses as much data as a visible page and works after the first click on the page. On phones and tablets (iPad too) the streams stay muted, so the browser may pause them.',
         reload: 'Reload all',
+        themes: { auto: 'automatic (as in the system)', light: 'light', dark: 'dark' },
+        themeBtn: (now, next) => `Theme: ${now}. Click to change to: ${next}`,
         pauseAll: 'Pause', playAll: 'Play',
         pauseAllTitle: 'Stop all streams and their downloads, without reloading the page',
         playAllTitle: 'Resume all streams from the current live moment',
@@ -1307,7 +1368,7 @@
     const savePrefs = () => {
       try {
         localStorage.setItem(PREFS_KEY, JSON.stringify({
-          cols: $cols.value, mode: $mode.value, bg: $bg.value, lang: userLang ?? undefined,
+          cols: $cols.value, mode: $mode.value, bg: $bg.value, theme: pageTheme.choice, lang: userLang ?? undefined,
           ...($remember.checked ? { order: sel.order, off: [...sel.off] } : { remember: false }),
         }));
       } catch { /* not saved */ }
@@ -1496,6 +1557,24 @@
     }
 
     // ---------------------------------------------------------------------------
+    // Color theme (window.pageTheme comes from theme.js, which has already applied the saved choice)
+    const { pageTheme } = window;
+    const $themeBtn = document.getElementById('themeBtn');
+    function renderThemeBtn() {
+      const names = tr('themes');
+      $themeBtn.dataset.choice = pageTheme.choice; // picks the icon
+      $themeBtn.title = tr('themeBtn', names[pageTheme.choice], names[pageTheme.next]);
+      $themeBtn.setAttribute('aria-label', $themeBtn.title);
+    }
+    $themeBtn.addEventListener('click', () => {
+      pageTheme.choice = pageTheme.next;
+      renderThemeBtn();
+      savePrefs();
+    });
+    // The tooltip names the next theme, which depends on the system one
+    matchMedia('(prefers-color-scheme: light)').addEventListener('change', renderThemeBtn);
+
+    // ---------------------------------------------------------------------------
     // Language
     const $langBtn = document.getElementById('langBtn');
     function applyLang() {
@@ -1511,6 +1590,7 @@
       $langBtn.title = I18N[other].langSwitch;
       for (const tile of tileById.values()) tile.relabel();
       renderPlayBtn();
+      renderThemeBtn();
       updateCounts();
       lastSummary = '';
       updateSummary();
@@ -1530,10 +1610,14 @@
     // Changed only while the tab is visible, so it takes effect at the next switch to the background
     $bg.addEventListener('change', () => { savePrefs(); applyBgAudio(); });
     $remember.addEventListener('change', savePrefs);
-    // Switched in another tab: follow it, otherwise the next save here would silently undo that choice
+    // "Remember" or the theme switched in another tab: follow it, otherwise the next save here would silently undo it
     addEventListener('storage', e => {
       if (e.key !== PREFS_KEY) return;
-      try { $remember.checked = JSON.parse(e.newValue)?.remember !== false; } catch { /* keep the current state */ }
+      let saved;
+      try { saved = JSON.parse(e.newValue); } catch { return; /* keep the current state */ }
+      $remember.checked = saved?.remember !== false;
+      pageTheme.choice = saved?.theme;
+      renderThemeBtn();
     });
     $playBtn.addEventListener('click', () => setUserPaused(!userPaused));
     document.getElementById('reload').addEventListener('click', () => {

@@ -18,10 +18,13 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 - *Pause* / *Play*: stops every stream and its download without reloading the page (the last frame stays), then resumes from the current live moment. In iframe mode the players are removed and loaded again.
 - *Background tab*: by default the streams pause when the tab is in the background or the window is minimised; *keep playing* leaves them on (Chrome needs one click on the page first, see the tooltip). On phones and tablets (iPad too) the streams stay muted, so the browser may still pause them.
 - The screen stays on while a stream plays (Screen Wake Lock API, as YouTube or Twitch do), and may turn off again 30 s after the last one stops. It does not stop a manual lock or a system policy. In iframe mode the page can't see whether a stream inside has ended, so the screen stays on for as long as the page is visible.
+- Dark, light and automatic theme (the round icon button next to the language button). *Automatic* is the default and follows the system, also when it switches while the page is open. The camera tiles stay dark in both themes, as their texts lie over the video.
 - An "Info" dialog with the story of the cameras and its sources (the Orange press office blog).
 - Settings are stored only in the browser (`localStorage`, key `multiCamPrefs`).
 
 ![The “Cameras” dialog: which cameras are shown and in what order](docs/cameras-dialog-en.jpg)
+
+![The page in the light theme](docs/screenshot-light-en.jpg)
 
 ## Structure
 
@@ -36,6 +39,7 @@ js/selection.js              camera selection and order
 js/camera-dialog.js          the "Cameras" dialog
 js/dom.js                    small DOM helpers
 js/wake-lock.js              keeps the screen on while a stream plays
+js/theme.js                  color theme; a classic script in <head>, so the page doesn't flash
 js/app.js                    entry point: grid, zoom, visibility, language
 single-file/index.html       the same page in one file (GENERATED, do not edit)
 tools/build-single-file.mjs  generator of the single-file version
@@ -62,7 +66,7 @@ The page is static, so in the repository settings choose **Settings → Pages �
 
 ## Keeping the single-file version in sync
 
-The files in the root folder (`index.html`, `css/`, `js/`) are the source of truth. `single-file/index.html` is generated from them: the CSS goes into a `<style>` tag, and the modules are joined in dependency order into one `<script type="module">` (with the `import` statements and `export` keywords removed).
+The files in the root folder (`index.html`, `css/`, `js/`) are the source of truth. `single-file/index.html` is generated from them: the CSS goes into a `<style>` tag, and the modules are joined in dependency order into one `<script type="module">` (with the `import` statements and `export` keywords removed). `js/theme.js`, a classic script, is inlined on its own in `<head>`.
 
 After every change:
 
@@ -76,7 +80,7 @@ Two rules keep the joining working (the generator checks both and stops with an 
 1. Top-level names must be unique across all modules. On top of a quick name check, the generator parses the joined script with `node --check`, so any duplicate declaration is caught.
 2. Imports only in the form `import { a, b } from './file.js';`, with no `as` aliases, no `export default` and no `import *`.
 
-The generator also adds the SHA-256 hashes of the inlined `<script>` and `<style>` to the CSP of the single-file version.
+The generator also adds the SHA-256 hashes of the inlined `<script>`s and `<style>` to the CSP of the single-file version.
 
 ## Tests and CI
 
@@ -86,7 +90,7 @@ npx playwright install chromium
 npm test
 ```
 
-The browser tests open both versions of the page in Chromium, with the Orange CDN and player.syntion.pl mocked, so they don't depend on which cameras are on air. They check that the page loads with no JavaScript errors and no CSP violations, the retry after a missing stream and its countdown, the restart when the network is back, the camera dialog and saved preferences, the language switch, zoom and iframe mode.
+The browser tests open both versions of the page in Chromium, with the Orange CDN and player.syntion.pl mocked, so they don't depend on which cameras are on air. They check that the page loads with no JavaScript errors and no CSP violations, the retry after a missing stream and its countdown, the restart when the network is back, the camera dialog and saved preferences, the language switch, the color theme, zoom and iframe mode.
 
 The `.github/workflows/ci.yml` workflow runs on every pull request and on pushes to `main`: one job checks that the single-file version is up to date (`--check`), the other runs the browser tests.
 
@@ -124,10 +128,13 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 - *Pauza* / *Wznów*: zatrzymuje wszystkie strumienie i ich pobieranie bez przeładowania strony (zostaje ostatnia klatka), a potem wznawia od bieżącego momentu na żywo. W trybie iframe odtwarzacze są usuwane i ładowane od nowa.
 - *W tle karty*: domyślnie strumienie stają, gdy karta jest w tle albo okno jest zminimalizowane; *graj dalej* zostawia je włączone (Chrome potrzebuje najpierw jednego kliknięcia na stronie, patrz podpowiedź). Na telefonach i tabletach (także iPad) strumienie zostają wyciszone, więc przeglądarka może je i tak wstrzymać.
 - Ekran nie gaśnie, dopóki gra jakiś strumień (Screen Wake Lock API, jak na YouTube czy Twitchu), i może zgasnąć 30 s po zatrzymaniu ostatniego. Nie blokuje to ręcznego zablokowania ekranu ani zasad systemu. W trybie iframe strona nie widzi, czy transmisja w środku się skończyła, więc ekran nie gaśnie, dopóki strona jest widoczna.
+- Motyw ciemny, jasny i automatyczny (przycisk z okrągłą ikoną obok przycisku języka). *Automatyczny* jest domyślny i działa jak w systemie, także gdy system przełączy się przy otwartej stronie. Kafelki kamer są ciemne w obu motywach, bo ich napisy leżą na obrazie.
 - Okno „Info” z historią kamer i źródłami (blog Biura Prasowego Orange).
 - Ustawienia zapisuje tylko przeglądarka (`localStorage`, klucz `multiCamPrefs`).
 
 ![Okno „Kamery”: które kamery są widoczne i w jakiej kolejności](docs/cameras-dialog-pl.jpg)
+
+![Strona w jasnym motywie](docs/screenshot-light-pl.jpg)
 
 ## Struktura
 
@@ -150,7 +157,7 @@ Strona jest statyczna, więc wystarczy w ustawieniach repozytorium: **Settings �
 
 ## Wersja jednoplikowa i jak trzymać ją w zgodzie
 
-Źródłem prawdy są pliki w katalogu głównym (`index.html`, `css/`, `js/`). Plik `single-file/index.html` jest z nich generowany: CSS jest wklejany do `<style>`, a moduły są sklejane w kolejności zależności w jeden `<script type="module">` (bez instrukcji `import` i słów `export`).
+Źródłem prawdy są pliki w katalogu głównym (`index.html`, `css/`, `js/`). Plik `single-file/index.html` jest z nich generowany: CSS jest wklejany do `<style>`, a moduły są sklejane w kolejności zależności w jeden `<script type="module">` (bez instrukcji `import` i słów `export`). `js/theme.js` to zwykły skrypt, wklejany osobno w `<head>`.
 
 Po każdej zmianie:
 
@@ -174,7 +181,7 @@ npx playwright install chromium
 npm test
 ```
 
-Testy w przeglądarce otwierają obie wersje strony w Chromium, z podstawionym CDN Orange i player.syntion.pl, więc nie zależą od tego, które kamery akurat nadają. Sprawdzają, że strona ładuje się bez błędów JavaScript i bez naruszeń CSP, ponawianie po brakującym strumieniu i odliczanie do niego, ponowny start po powrocie sieci, okno „Kamery” i zapamiętane ustawienia, przełączanie języka, powiększenie i tryb iframe.
+Testy w przeglądarce otwierają obie wersje strony w Chromium, z podstawionym CDN Orange i player.syntion.pl, więc nie zależą od tego, które kamery akurat nadają. Sprawdzają, że strona ładuje się bez błędów JavaScript i bez naruszeń CSP, ponawianie po brakującym strumieniu i odliczanie do niego, ponowny start po powrocie sieci, okno „Kamery” i zapamiętane ustawienia, przełączanie języka, motyw, powiększenie i tryb iframe.
 
 Workflow `.github/workflows/ci.yml` działa przy każdym PR i pushu do `main`: jedno zadanie sprawdza, czy wersja jednoplikowa jest aktualna (`--check`), drugie uruchamia testy w przeglądarce.
 

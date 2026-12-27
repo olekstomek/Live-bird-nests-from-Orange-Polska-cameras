@@ -33,7 +33,7 @@ setSel(loadSelection($remember.checked ? prefs : {}));
 const savePrefs = () => {
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify({
-      cols: $cols.value, mode: $mode.value, bg: $bg.value, lang: userLang ?? undefined,
+      cols: $cols.value, mode: $mode.value, bg: $bg.value, theme: pageTheme.choice, lang: userLang ?? undefined,
       ...($remember.checked ? { order: sel.order, off: [...sel.off] } : { remember: false }),
     }));
   } catch { /* not saved */ }
@@ -222,6 +222,24 @@ function setMediaSession() {
 }
 
 // ---------------------------------------------------------------------------
+// Color theme (window.pageTheme comes from theme.js, which has already applied the saved choice)
+const { pageTheme } = window;
+const $themeBtn = document.getElementById('themeBtn');
+function renderThemeBtn() {
+  const names = tr('themes');
+  $themeBtn.dataset.choice = pageTheme.choice; // picks the icon
+  $themeBtn.title = tr('themeBtn', names[pageTheme.choice], names[pageTheme.next]);
+  $themeBtn.setAttribute('aria-label', $themeBtn.title);
+}
+$themeBtn.addEventListener('click', () => {
+  pageTheme.choice = pageTheme.next;
+  renderThemeBtn();
+  savePrefs();
+});
+// The tooltip names the next theme, which depends on the system one
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', renderThemeBtn);
+
+// ---------------------------------------------------------------------------
 // Language
 const $langBtn = document.getElementById('langBtn');
 function applyLang() {
@@ -237,6 +255,7 @@ function applyLang() {
   $langBtn.title = I18N[other].langSwitch;
   for (const tile of tileById.values()) tile.relabel();
   renderPlayBtn();
+  renderThemeBtn();
   updateCounts();
   lastSummary = '';
   updateSummary();
@@ -256,10 +275,14 @@ $mode.addEventListener('change', () => { savePrefs(); startAll(); });
 // Changed only while the tab is visible, so it takes effect at the next switch to the background
 $bg.addEventListener('change', () => { savePrefs(); applyBgAudio(); });
 $remember.addEventListener('change', savePrefs);
-// Switched in another tab: follow it, otherwise the next save here would silently undo that choice
+// "Remember" or the theme switched in another tab: follow it, otherwise the next save here would silently undo it
 addEventListener('storage', e => {
   if (e.key !== PREFS_KEY) return;
-  try { $remember.checked = JSON.parse(e.newValue)?.remember !== false; } catch { /* keep the current state */ }
+  let saved;
+  try { saved = JSON.parse(e.newValue); } catch { return; /* keep the current state */ }
+  $remember.checked = saved?.remember !== false;
+  pageTheme.choice = saved?.theme;
+  renderThemeBtn();
 });
 $playBtn.addEventListener('click', () => setUserPaused(!userPaused));
 document.getElementById('reload').addEventListener('click', () => {
