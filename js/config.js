@@ -49,6 +49,7 @@ export const STATUS_TIMEOUT_MS = 10_000;        // checking whether a camera is 
 export const BG_VOLUME = 0.0001;               // "Background tab: keep playing": unmuted at -80 dB, inaudible (see applyBgAudio)
 export const LIVE_CATCH_UP_S = 15;             // resumed or back in the tab: this far (s) behind the live edge = jump to the edge
 export const SUMMARY_ANNOUNCE_MS = 2000;       // the summary is announced to screen readers after this much quiet
+export const NOT_FOUND_REDIRECT_MS = 10_000;    // 404.html: countdown to the main page
 export const PREFS_KEY = 'multiCamPrefs';
 
 // Project repository: shown in the Info dialog (ideas and bug reports go to Issues)

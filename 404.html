@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- GitHub Pages serves this file, with status 404, for every address that doesn't exist, however deep.
+       Relative addresses would be resolved against that address, hence <base>: the path the page is published at. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'self'; form-action 'none'">
+  <base href="/Live-bird-nests-from-Orange-Polska-cameras/">
+  <title>Nie ma takiej strony | Gniazda ptaków na żywo z kamer Orange Polska</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#111315">
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="not-found">
+    <h1 id="title">Nie ma takiej strony</h1>
+    <p id="reason">Pod tym adresem nic nie ma. Wszystkie kamery są na stronie głównej.</p>
+    <!-- Not a live region: it would be read out every second -->
+    <p id="left" hidden></p>
+    <p class="buttons">
+      <a id="home" href="./">Przejdź do kamer</a>
+      <button id="stay" type="button" hidden></button>
+    </p>
+  </main>
+  <script type="module" src="js/not-found.js"></script>
+</body>
+</html>

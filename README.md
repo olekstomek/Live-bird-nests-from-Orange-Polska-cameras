@@ -21,6 +21,7 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 - The screen stays on while a stream plays (Screen Wake Lock API, as YouTube or Twitch do), and may turn off again 30 s after the last one stops. It does not stop a manual lock or a system policy. On iPhone and iPad, a page added to the Home Screen needs iOS 18.4 or newer for this. In iframe mode the page can't see whether a stream inside has ended, so the screen stays on for as long as the page is visible.
 - Dark, light and automatic theme (the round icon button next to the language button). *Automatic* is the default and follows the system, also when it switches while the page is open. The camera tiles stay dark in both themes, as their texts lie over the video.
 - Can be installed as an app (PWA) with its own icon and window: in Chrome or Edge *Install* in the address bar or the menu, on iPhone and iPad *Share → Add to Home Screen*. It still needs the network: there is no service worker, as live streams have nothing to show offline.
+- An unknown address (e.g. the removed `/single-file/`) shows a "Page not found" page, which goes to the cameras after 10 seconds, unless *Stay here* is clicked.
 - An "Info" dialog with the story of the cameras and its sources (the Orange press office blog).
 - Settings are stored only in the browser (`localStorage`, key `multiCamPrefs`).
 
@@ -32,6 +33,7 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 
 ```
 index.html                   the page (markup)
+404.html                     shown by GitHub Pages for unknown addresses; its <base> holds the path of the published page
 css/style.css                styles
 manifest.webmanifest         web app manifest (name, icons, colors), makes the page installable;
                              never change its id: installed apps would no longer match the page
@@ -48,6 +50,7 @@ js/wake-lock.js              keeps the screen on while a stream plays
 js/load-guard.js             warns and reloads when the page did not load completely; a classic script in <head>
 js/theme.js                  color theme; a classic script in <head>, so the page doesn't flash
 js/app.js                    entry point: grid, zoom, visibility, language
+js/not-found.js              texts of 404.html and the countdown to the main page
 tools/serve.mjs              tiny static HTTP server for local testing
 tools/check-streams.mjs      daily check of the real streams and of the source camera list
 tests/page.spec.mjs          browser tests (Playwright)
@@ -129,6 +132,7 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 - Ekran nie gaśnie, dopóki gra jakiś strumień (Screen Wake Lock API, jak na YouTube czy Twitchu), i może zgasnąć 30 s po zatrzymaniu ostatniego. Nie blokuje to ręcznego zablokowania ekranu ani zasad systemu. Na iPhonie i iPadzie strona dodana do ekranu początkowego wymaga do tego iOS 18.4 lub nowszego. W trybie iframe strona nie widzi, czy transmisja w środku się skończyła, więc ekran nie gaśnie, dopóki strona jest widoczna.
 - Motyw ciemny, jasny i automatyczny (przycisk z okrągłą ikoną obok przycisku języka). *Automatyczny* jest domyślny i działa jak w systemie, także gdy system przełączy się przy otwartej stronie. Kafelki kamer są ciemne w obu motywach, bo ich napisy leżą na obrazie.
 - Można ją zainstalować jak aplikację (PWA), z własną ikoną i oknem: w Chrome lub Edge *Zainstaluj* w pasku adresu albo w menu, na iPhonie i iPadzie *Udostępnij → Do ekranu początkowego*. Nadal potrzebuje sieci: nie ma service workera, bo transmisje na żywo nie mają czego pokazać offline.
+- Nieznany adres (np. usunięte `/single-file/`) pokazuje stronę „Nie ma takiej strony”, która po 10 sekundach przechodzi do kamer, chyba że klikniesz *Zostań tutaj*.
 - Okno „Info” z historią kamer i źródłami (blog Biura Prasowego Orange).
 - Ustawienia zapisuje tylko przeglądarka (`localStorage`, klucz `multiCamPrefs`).
 

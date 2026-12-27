@@ -126,6 +126,15 @@ body.focus .tile.focused video { object-fit: contain; }
 
 .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
 
+/* 404.html */
+.not-found { max-width: 520px; margin: 0 auto; padding: 20vh 16px 40px; text-align: center; text-wrap: balance; }
+.not-found h1 { font-size: 24px; margin: 0 0 12px; }
+.not-found #left { color: var(--muted); font-variant-numeric: tabular-nums; }
+.not-found .buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 20px; }
+.not-found a, .not-found button { padding: 8px 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--tile); }
+.not-found a { color: var(--accent); border-color: var(--accent); font-weight: 600; text-decoration: none; }
+.not-found a:hover { text-decoration: underline; }
+
 /* "The page did not load completely" (js/load-guard.js) */
 .load-warning {
   position: fixed; z-index: 20; bottom: 16px; left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 24px);
