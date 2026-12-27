@@ -6,9 +6,16 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
+  <!-- Installing the page as an app (PWA). The single-file version leaves these links out: it has no other files. -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Gniazda ptaków">
+  <!-- Color of the browser's or app's bar: js/theme.js keeps it in step with the theme -->
+  <meta name="theme-color" content="#111315">
   <!-- Not a module and before the stylesheet: sets the color theme before anything is drawn -->
   <script src="js/theme.js"></script>
   <link rel="stylesheet" href="css/style.css">

@@ -1,0 +1,29 @@
+name: Camera streams
+
+# Checks the real servers of Orange, unlike ci.yml, whose tests use mocks.
+# A failed run = a stream stopped responding or the source page lists a new camera; see the run summary.
+on:
+  schedule:
+    - cron: '23 9 * * *'   # daily, 09:23 UTC (not on the hour, when GitHub is busiest)
+  workflow_dispatch:
+  # Also when the check itself or the camera list changes
+  pull_request:
+    paths:
+      - .github/workflows/streams.yml
+      - tools/check-streams.mjs
+      - js/config.js
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Streams respond
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: node tools/check-streams.mjs
