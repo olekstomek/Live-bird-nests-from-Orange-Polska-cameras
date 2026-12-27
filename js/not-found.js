@@ -11,8 +11,7 @@ setLang(LANGS.includes(saved) ? saved : browserLang());
 document.documentElement.lang = lang;
 document.title = `${tr('nfTitle')} | ${tr('docTitle')}`;
 $('title').textContent = tr('nfTitle');
-// The single-file version of the page was published here until December 2026
-$('reason').textContent = tr(/\/single-file(\/|$)/.test(location.pathname) ? 'nfSingleFile' : 'nfReason');
+$('reason').textContent = tr('nfReason');
 $('home').textContent = tr('nfHome');
 $('stay').textContent = tr('nfStay');
 

@@ -1100,43 +1100,53 @@ test('the page can be installed as an app', async ({ playwright, baseURL, launch
   await browser.close();
 });
 
-const BASE = '/Live-bird-nests-from-Orange-Polska-cameras/'; // where GitHub Pages publishes the page; <base> of 404.html
+// On GitHub Pages the page is in a directory named after the repository; with a custom domain, or locally, at the root
+for (const root of ['https://someone.github.io/any-repo/', '/']) {
+  test(`an unknown address under ${root} shows 404.html, which goes to the main page and stays out of the history`, async ({ page, baseURL }) => {
+    const problems = await watchProblems(page);
+    await mockStreams(page);
+    const outside = []; // requests that miss the page's directory
+    await page.route('https://someone.github.io/**', async route => {
+      const { pathname } = new URL(route.request().url());
+      if (!pathname.startsWith('/any-repo/')) { outside.push(pathname); return route.abort(); }
+      await route.fulfill({ response: await route.fetch({ url: new URL(pathname.replace('/any-repo/', '/'), baseURL).href }) });
+    });
+    const missing = []; // files looked up in the wrong place
+    page.on('response', r => { if (r.status() === 404 && r.request().resourceType() !== 'document') missing.push(r.url()); });
+    await page.clock.install();
+    await page.goto('/icons/icon.svg'); // any page to go back to
+    // Deep on purpose: the styles and scripts must not be looked up next to the unknown address
+    const response = await page.goto(`${root}no/such/page`);
+    expect(response.status()).toBe(404);
+    await expect(page).toHaveTitle('Page not found | Live bird nests from Orange Polska cameras');
+    await expect(page.locator('#left')).toHaveText(/ in (10|9) s\.$/);
+    await expect(page.locator('.not-found')).toHaveCSS('text-align', 'center');
+    expect(missing).toEqual([]);
+    expect(outside).toEqual([]);
+    // Chrome logs the 404 of the page itself
+    expect(problems.filter(p => !p.includes('status of 404'))).toEqual([]);
+    await page.clock.runFor(10_000);
+    await expect(page).toHaveURL(root);
+    await expect(page.locator('.tile')).toHaveCount(CAMERAS.length);
+    await page.goBack();
+    await expect(page).toHaveURL('/icons/icon.svg');
+  });
+}
 
-test('an unknown address shows 404.html, which goes to the main page and stays out of the history', async ({ page }) => {
-  const problems = await watchProblems(page);
-  await mockStreams(page);
-  await page.clock.install();
-  await page.goto('/icons/icon.svg'); // any page to go back to
-  // Deep on purpose: the styles and scripts must not be looked up next to the unknown address
-  const response = await page.goto(`${BASE}no/such/page`);
-  expect(response.status()).toBe(404);
-  await expect(page).toHaveTitle('Page not found | Live bird nests from Orange Polska cameras');
-  await expect(page.locator('#reason')).toContainText('nothing at this address');
-  await expect(page.locator('#left')).toHaveText(/ in (10|9) s\.$/);
-  await expect(page.locator('.not-found')).toHaveCSS('text-align', 'center');
-  // Chrome logs the 404 of the page itself
-  expect(problems.filter(p => !p.includes('status of 404'))).toEqual([]);
-  await page.clock.runFor(10_000);
-  await expect(page).toHaveURL(BASE);
-  await expect(page.locator('.tile')).toHaveCount(CAMERAS.length);
-  await page.goBack();
-  await expect(page).toHaveURL('/icons/icon.svg');
-});
-
-test('404.html: the old single-file address, the saved language and theme, "Stay here" and the link', async ({ page }) => {
+test('404.html: the saved language and theme, "Stay here" and the link', async ({ page }) => {
   await mockStreams(page);
   await page.clock.install();
   await page.addInitScript(key => localStorage.setItem(key, JSON.stringify({ lang: 'pl', theme: 'light' })), PREFS_KEY);
-  await page.goto(`${BASE}single-file/`);
+  await page.goto('/no/such/page');
   await expect(page.locator('html')).toHaveAttribute('lang', 'pl');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('#reason')).toContainText('Wersja w jednym pliku została usunięta');
+  await expect(page.locator('#reason')).toContainText('Pod tym adresem nic nie ma');
   await page.getByRole('button', { name: 'Zostań tutaj' }).click();
   await expect(page.locator('#left')).toBeHidden();
   const home = page.getByRole('link', { name: 'Przejdź do kamer' });
   await expect(home).toBeFocused();
   await page.clock.runFor(30_000);
-  await expect(page).toHaveURL(`${BASE}single-file/`);
+  await expect(page).toHaveURL('/no/such/page');
   await home.click();
-  await expect(page).toHaveURL(BASE);
+  await expect(page).toHaveURL('/');
 });

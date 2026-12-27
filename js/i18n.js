@@ -60,7 +60,6 @@ export const I18N = {
     // 404.html
     nfTitle: 'Nie ma takiej strony',
     nfReason: 'Pod tym adresem nic nie ma. Wszystkie kamery są na stronie głównej.',
-    nfSingleFile: 'Wersja w jednym pliku została usunięta. Wszystkie kamery są na stronie głównej.',
     nfLeft: s => `Automatyczne przejście za ${s} s.`,
     nfHome: 'Przejdź do kamer', nfStay: 'Zostań tutaj',
   },
@@ -121,7 +120,6 @@ export const I18N = {
     // 404.html
     nfTitle: 'Page not found',
     nfReason: 'There is nothing at this address. All the cameras are on the main page.',
-    nfSingleFile: 'The single-file version has been removed. All the cameras are on the main page.',
     nfLeft: s => `Going there automatically in ${s} s.`,
     nfHome: 'Go to the cameras', nfStay: 'Stay here',
   },

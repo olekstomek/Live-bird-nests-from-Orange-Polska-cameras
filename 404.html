@@ -4,9 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- GitHub Pages serves this file, with status 404, for every address that doesn't exist, however deep.
-       Relative addresses would be resolved against that address, hence <base>: the path the page is published at. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'self'; form-action 'none'">
-  <base href="/Live-bird-nests-from-Orange-Polska-cameras/">
+       Relative addresses would be resolved against that address, hence <base>. It is worked out here, so nothing has
+       to be changed for another repository name or a custom domain. After editing the inline script, update its hash:
+       the browser's console and the failing test give the new one. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-bKOK9YLVmGyrrJFVR4PrpEVr2qL8jwYlYYd1cm9VNrU='; style-src 'self'; img-src 'self'; base-uri 'self'; form-action 'none'">
+  <script>
+    // The page's root: on *.github.io it is the first part of the path (the repository name), elsewhere "/"
+    const base = document.createElement('base');
+    base.href = location.hostname.endsWith('.github.io') ? `/${location.pathname.split('/')[1]}/` : '/';
+    document.head.append(base);
+  </script>
   <title>Nie ma takiej strony | Gniazda ptaków na żywo z kamer Orange Polska</title>
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <meta name="theme-color" content="#111315">
