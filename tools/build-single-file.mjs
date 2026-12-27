@@ -23,7 +23,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'single-file', 'index.html');
 const CSS_LINK = '<link rel="stylesheet" href="css/style.css">';
-const THEME_SCRIPT = '<script src="js/theme.js"></script>'; // classic script in <head>, inlined on its own
+const HEAD_SCRIPTS = ['js/theme.js', 'js/load-guard.js']; // classic scripts in <head>, each inlined on its own
+const headTag = file => `<script src="${file}"></script>`;
 // The comment, the <link>s and the iOS app name, up to the next comment
 const INSTALL_RE = /^[ \t]*<!-- Installing the page[^\n]*-->\n(?:[ \t]*<(?:link|meta)[^\n]*>\n)+/m;
 const ENTRY_RE = /^[ \t]*<!--[^\n]*-->\n([ \t]*)<script type="module" src="(js\/[^"]+)"><\/script>\n/m;
@@ -69,7 +70,7 @@ function inlineModules(entry) {
 
 let html = read('index.html');
 if (!html.includes(CSS_LINK)) fail(`index.html: "${CSS_LINK}" not found`);
-if (!html.includes(THEME_SCRIPT)) fail(`index.html: "${THEME_SCRIPT}" not found`);
+for (const file of HEAD_SCRIPTS) if (!html.includes(headTag(file))) fail(`index.html: "${headTag(file)}" not found`);
 if (!INSTALL_RE.test(html)) fail('index.html: the "Installing the page" comment with the manifest and icon links not found');
 const entry = html.match(ENTRY_RE);
 if (!entry) fail('index.html: entry <script type="module" src="js/..."> (with a comment line above it) not found');
@@ -94,8 +95,8 @@ function checkSyntax(code) {
 const style = `\n${indent(read('css/style.css').trim(), '    ')}\n  `;
 const script = `\n${indent(inlineModules(entryFile).trim(), pad + '  ')}\n${pad}`;
 checkSyntax(script);
-const themeScript = `\n${indent(read('js/theme.js').trim(), '    ')}\n  `;
-checkSyntax(themeScript);
+const headScripts = HEAD_SCRIPTS.map(file => ({ file, code: `\n${indent(read(file).trim(), '    ')}\n  ` }));
+headScripts.forEach(({ code }) => checkSyntax(code));
 // CSP hashes cover the exact text between the tags
 const sha = text => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
 const addSource = (csp, directive, source) => csp.replace(new RegExp(`(\\b${directive}\\s[^;]*)`), `$1 ${source}`);
@@ -103,11 +104,11 @@ const addSource = (csp, directive, source) => csp.replace(new RegExp(`(\\b${dire
 html = html
   .replace(HTML_TAG, `${HTML_TAG}\n<!-- GENERATED from index.html, css/ and js/ by tools/build-single-file.mjs. Do not edit by hand. -->`)
   .replace(CSP_RE, (_m, pre, csp, post) =>
-    pre + addSource(addSource(csp, 'script-src', `${sha(themeScript)} ${sha(script)}`), 'style-src', sha(style)) + post)
+    pre + addSource(addSource(csp, 'script-src', [...headScripts.map(s => s.code), script].map(sha).join(' ')), 'style-src', sha(style)) + post)
   .replace(INSTALL_RE, '')
-  .replace(THEME_SCRIPT, () => `<script>${themeScript}</script>`)
   .replace(CSS_LINK, () => `<style>${style}</style>`)
   .replace(ENTRY_RE, () => `${pad}<script type="module">${script}</script>\n`);
+for (const { file, code } of headScripts) html = html.replace(headTag(file), () => `<script>${code}</script>`);
 
 const shown = relative(ROOT, OUT);
 if (process.argv.includes('--check')) {
