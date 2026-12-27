@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Everything but the background fits in the central circle of radius 205 (the maskable safe zone) -->
+  <rect id="bg" width="512" height="512" rx="96" fill="#1f4e6b"/>
+  <!-- Stork: tail and wing, body, neck and head, beak, eye -->
+  <path d="M352 236l54 38-66 32z" fill="#1b1e21"/>
+  <path d="M206 128c-34 0-52 26-46 56 6 32 14 44 14 78 0 50 40 76 90 76 60 0 100-36 104-88-36 8-82 6-108-14-20-16-12-40-12-62 0-28-16-46-42-46z" fill="#f4f6f8"/>
+  <path d="M242 262c44 22 92 18 126-12 8 50-34 84-76 80-32-4-50-34-50-68z" fill="#1b1e21"/>
+  <path d="M168 150l-84 46 82-14z" fill="#ff7900" stroke="#ff7900" stroke-width="8" stroke-linejoin="round"/>
+  <circle cx="198" cy="164" r="9" fill="#1b1e21"/>
+  <!-- Nest -->
+  <path d="M112 308h288c0 62-54 108-144 108s-144-46-144-108z" fill="#8a5a33"/>
+  <g fill="none" stroke-linecap="round" stroke-width="13">
+    <path d="M100 310l312-6M106 322l298 14M126 362l250-38" stroke="#c08a52"/>
+    <path d="M132 344l252 22M160 390l200-34M186 404l150-10" stroke="#5f3b1f"/>
+  </g>
+</svg>
