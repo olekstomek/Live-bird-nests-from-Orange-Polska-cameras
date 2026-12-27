@@ -3,6 +3,7 @@
   "short_name": "Gniazda ptaków",
   "description": "Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.",
   "lang": "pl",
+  "id": "/Live-bird-nests-from-Orange-Polska-cameras/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

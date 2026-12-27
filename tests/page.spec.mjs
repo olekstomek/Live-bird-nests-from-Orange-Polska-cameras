@@ -832,16 +832,19 @@ test('the page can be installed as an app', async ({ playwright, baseURL, launch
   // Test contexts are incognito, where Chrome never installs apps: that error, and only that one, also shows the check ran
   await expect.poll(async () => (await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.map(e => e.errorId))
     .toEqual(['in-incognito']);
-  // Every icon exists and is as big as the manifest says
+  // Every icon exists and is as big as the manifest says. The favicon and the iOS icon, linked in <head>, are checked too
+  const sizeOf = src => page.evaluate(async src => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    return `${img.naturalWidth}x${img.naturalHeight}`;
+  }, src);
   for (const icon of JSON.parse(data).icons) {
-    const width = await page.evaluate(async src => {
-      const img = new Image();
-      img.src = src;
-      await img.decode();
-      return img.naturalWidth;
-    }, icon.src);
-    if (icon.sizes !== 'any') expect(`${width}x${width}`).toBe(icon.sizes);
+    const size = await sizeOf(icon.src);
+    if (icon.sizes !== 'any') expect(size, icon.src).toBe(icon.sizes);
   }
+  await sizeOf(await page.locator('link[rel="icon"]').getAttribute('href'));
+  expect(await sizeOf(await page.locator('link[rel="apple-touch-icon"]').getAttribute('href'))).toBe('180x180');
   expect(problems).toEqual([]);
   await browser.close();
 });

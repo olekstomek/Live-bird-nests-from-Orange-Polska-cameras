@@ -17,7 +17,7 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 - Streams that are off screen are paused, ended streams are checked rarely, and errors are retried with a growing delay (10 s up to 2 min), or at once when the network is back: when the browser reports it, or when the first camera gets any answer from the server again (even a 404 from a camera that is off).
 - *Pause* / *Play*: stops every stream and its download without reloading the page (the last frame stays), then resumes from the current live moment. In iframe mode the players are removed and loaded again.
 - *Background tab*: by default the streams pause when the tab is in the background or the window is minimised; *keep playing* leaves them on (Chrome needs one click on the page first, see the tooltip). On phones and tablets (iPad too) the streams stay muted, so the browser may still pause them.
-- The screen stays on while a stream plays (Screen Wake Lock API, as YouTube or Twitch do), and may turn off again 30 s after the last one stops. It does not stop a manual lock or a system policy. In iframe mode the page can't see whether a stream inside has ended, so the screen stays on for as long as the page is visible.
+- The screen stays on while a stream plays (Screen Wake Lock API, as YouTube or Twitch do), and may turn off again 30 s after the last one stops. It does not stop a manual lock or a system policy. On iPhone and iPad, a page added to the Home Screen needs iOS 18.4 or newer for this. In iframe mode the page can't see whether a stream inside has ended, so the screen stays on for as long as the page is visible.
 - Dark, light and automatic theme (the round icon button next to the language button). *Automatic* is the default and follows the system, also when it switches while the page is open. The camera tiles stay dark in both themes, as their texts lie over the video.
 - Can be installed as an app (PWA) with its own icon and window: in Chrome or Edge *Install* in the address bar or the menu, on iPhone and iPad *Share → Add to Home Screen*. It still needs the network: there is no service worker, as live streams have nothing to show offline. Only the main page is installable, not the single-file version.
 - An "Info" dialog with the story of the cameras and its sources (the Orange press office blog).
@@ -32,7 +32,8 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 ```
 index.html                   the page (markup)
 css/style.css                styles
-manifest.webmanifest         web app manifest (name, icons, colors), makes the page installable
+manifest.webmanifest         web app manifest (name, icons, colors), makes the page installable;
+                             never change its id: installed apps would no longer match the page
 icons/                       app icons; the PNGs are rendered from icon.svg (maskable and apple-touch: without rounded corners)
 js/config.js                 camera list (CAMERAS) and settings; add new cameras here
 js/i18n.js                   PL/EN texts and the current language
@@ -130,7 +131,7 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 - Strumienie spoza ekranu są wstrzymywane, zakończone transmisje są sprawdzane rzadko, a błędy ponawiane z rosnącym odstępem (od 10 s do 2 min) albo od razu po powrocie sieci: gdy zgłosi go przeglądarka albo gdy pierwsza kamera znów dostanie jakąkolwiek odpowiedź serwera (nawet 404 od kamery, która nie nadaje).
 - *Pauza* / *Wznów*: zatrzymuje wszystkie strumienie i ich pobieranie bez przeładowania strony (zostaje ostatnia klatka), a potem wznawia od bieżącego momentu na żywo. W trybie iframe odtwarzacze są usuwane i ładowane od nowa.
 - *W tle karty*: domyślnie strumienie stają, gdy karta jest w tle albo okno jest zminimalizowane; *graj dalej* zostawia je włączone (Chrome potrzebuje najpierw jednego kliknięcia na stronie, patrz podpowiedź). Na telefonach i tabletach (także iPad) strumienie zostają wyciszone, więc przeglądarka może je i tak wstrzymać.
-- Ekran nie gaśnie, dopóki gra jakiś strumień (Screen Wake Lock API, jak na YouTube czy Twitchu), i może zgasnąć 30 s po zatrzymaniu ostatniego. Nie blokuje to ręcznego zablokowania ekranu ani zasad systemu. W trybie iframe strona nie widzi, czy transmisja w środku się skończyła, więc ekran nie gaśnie, dopóki strona jest widoczna.
+- Ekran nie gaśnie, dopóki gra jakiś strumień (Screen Wake Lock API, jak na YouTube czy Twitchu), i może zgasnąć 30 s po zatrzymaniu ostatniego. Nie blokuje to ręcznego zablokowania ekranu ani zasad systemu. Na iPhonie i iPadzie strona dodana do ekranu początkowego wymaga do tego iOS 18.4 lub nowszego. W trybie iframe strona nie widzi, czy transmisja w środku się skończyła, więc ekran nie gaśnie, dopóki strona jest widoczna.
 - Motyw ciemny, jasny i automatyczny (przycisk z okrągłą ikoną obok przycisku języka). *Automatyczny* jest domyślny i działa jak w systemie, także gdy system przełączy się przy otwartej stronie. Kafelki kamer są ciemne w obu motywach, bo ich napisy leżą na obrazie.
 - Można ją zainstalować jak aplikację (PWA), z własną ikoną i oknem: w Chrome lub Edge *Zainstaluj* w pasku adresu albo w menu, na iPhonie i iPadzie *Udostępnij → Do ekranu początkowego*. Nadal potrzebuje sieci: nie ma service workera, bo transmisje na żywo nie mają czego pokazać offline. Instalować można tylko stronę główną, nie wersję jednoplikową.
 - Okno „Info” z historią kamer i źródłami (blog Biura Prasowego Orange).
