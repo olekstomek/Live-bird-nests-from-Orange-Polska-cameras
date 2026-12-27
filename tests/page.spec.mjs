@@ -99,6 +99,43 @@ for (const [version, url] of Object.entries(PAGES)) {
       expect(problems).toEqual([]);
     });
 
+    test('the page behind an open dialog does not scroll', async ({ page }) => {
+      await mockStreams(page);
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto(url);
+      const scrollY = () => page.evaluate(() => scrollY);
+      const wheelAt = async (x, y) => {
+        await page.mouse.move(x, y);
+        for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 600); await page.waitForTimeout(100); }
+      };
+      // Without a dialog the wheel does scroll the page, so the checks below mean something
+      await wheelAt(60, 600);
+      expect(await scrollY()).toBeGreaterThan(0);
+      await page.evaluate(() => scrollTo(0, 0));
+      for (const [button, dialog] of [['#camsBtn', '#camDialog'], ['#infoBtn', '#infoDialog']]) {
+        await page.locator(button).click();
+        await expect(page.locator(dialog)).toBeVisible();
+        await wheelAt(60, 600);  // the backdrop
+        await wheelAt(640, 400); // the list or text, past its end
+        expect(await scrollY()).toBe(0);
+        await page.keyboard.press('Escape');
+      }
+    });
+
+    test('tile buttons are finger-sized on a touch screen', async ({ browser, baseURL }) => {
+      const context = await browser.newContext({ baseURL, viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      await mockStreams(page);
+      await page.goto(url);
+      const controls = tiles(page).first().locator('.actions > *');
+      await expect(controls).toHaveCount(2);
+      for (const control of await controls.all()) {
+        const { width, height } = await control.boundingBox();
+        expect(Math.min(width, height)).toBeGreaterThanOrEqual(36);
+      }
+      await context.close();
+    });
+
     test('a missing stream retries with backoff and jitter', async ({ page }) => {
       await mockStreams(page, { [CAMERAS[0].id]: 404 });
       await page.goto(url);

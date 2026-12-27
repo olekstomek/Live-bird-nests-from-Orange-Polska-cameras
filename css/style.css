@@ -111,6 +111,12 @@ button:hover, select:hover { border-color: var(--accent); }
 }
 .tile[data-state="live"] .msg, .tile[data-state="unknown"] .msg, .tile .msg:empty { display: none; }
 
+/* Touch screens: finger-sized zoom button and links */
+@media (pointer: coarse) {
+  .tile .actions a, .tile .actions button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; }
+  #reflink { display: inline-flex; align-items: center; min-height: 36px; }
+}
+
 /* Single-camera zoom: the tile fills the rest of the screen below the header, even when the header wraps */
 body.focus { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
 body.focus .grid { flex: 1; min-height: 0; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); }
@@ -127,6 +133,11 @@ body.focus .tile.focused video { object-fit: contain; }
 }
 #camDialog::backdrop, #infoDialog::backdrop { background: rgba(0,0,0,.6); }
 #infoDialog { width: min(640px, calc(100vw - 24px)); }
+/* The page behind an open dialog must not scroll: tiles that come on screen would start their streams.
+   A backdrop honors overscroll-behavior only as a scroll container, hence overflow: hidden. The lists inside need their
+   own containment for browsers (Safari) that apply it only to an element that really overflows. */
+dialog:modal, .cam-list, .info-body { overscroll-behavior: contain; }
+dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 .cam-dlg { display: flex; flex-direction: column; max-height: calc(100dvh - 26px); }
 .cam-dlg h2 { font-size: 15px; margin: 0; padding: 12px 14px 4px; }
 .cam-dlg .hint { margin: 0; padding: 0 14px 8px; color: var(--muted); font-size: 12px; }
