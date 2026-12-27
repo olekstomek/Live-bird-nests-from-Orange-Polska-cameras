@@ -7,7 +7,7 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-ClhE1Lgri+k/eb+QkHxQ22sBit6DBYUmOUCPKKRvLY4=' 'sha256-Q01Atcujtei0HccDy6AwsXcFmdWahdaHWDb69XTcMiw=' 'sha256-VOIAxqU9FUNvwnAkzPWi0DHre8fk+7B1+GtT/LvOuYQ='; style-src 'self' 'sha256-2m3Pxk+CG/6+5cMQ9ffOIU3zICO7lC3BC5DqNmWicpA='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-ClhE1Lgri+k/eb+QkHxQ22sBit6DBYUmOUCPKKRvLY4=' 'sha256-Q01Atcujtei0HccDy6AwsXcFmdWahdaHWDb69XTcMiw=' 'sha256-73MJVjiS9qzxyaqVv+QTWQ4kOGKVdzrACxsar4P4VMk='; style-src 'self' 'sha256-2m3Pxk+CG/6+5cMQ9ffOIU3zICO7lC3BC5DqNmWicpA='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <!-- Color of the browser's or app's bar: js/theme.js keeps it in step with the theme -->
@@ -1641,8 +1641,8 @@
           prev.focusBtn.focus({ preventScroll: true });
         }
       }
-      // Intentional: leaving zoom starts every tile, including the ones off screen (unless "Pause" is on)
-      tiles.forEach(t => t.setVisible(!userPaused && (!focused || t === focused)));
+      // After the scroll above: leaving zoom starts only the tiles that are on screen now
+      tiles.forEach(t => t.setVisible(shouldBeVisible(t)));
     }
     const $infoDlg = document.getElementById('infoDialog');
     // Escape with a dialog open closes only the dialog, not zoom

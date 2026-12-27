@@ -131,8 +131,8 @@ function toggleFocus(tile, restore = true) {
       prev.focusBtn.focus({ preventScroll: true });
     }
   }
-  // Intentional: leaving zoom starts every tile, including the ones off screen (unless "Pause" is on)
-  tiles.forEach(t => t.setVisible(!userPaused && (!focused || t === focused)));
+  // After the scroll above: leaving zoom starts only the tiles that are on screen now
+  tiles.forEach(t => t.setVisible(shouldBeVisible(t)));
 }
 const $infoDlg = document.getElementById('infoDialog');
 // Escape with a dialog open closes only the dialog, not zoom

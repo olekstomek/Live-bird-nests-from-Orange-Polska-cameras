@@ -644,6 +644,32 @@ for (const [version, url] of Object.entries(PAGES)) {
       expect(colors).toEqual(['rgb(27, 30, 33)', 'rgb(232, 234, 237)']);
     });
 
+    test('leaving zoom starts only the tiles on screen', async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await mockLiveStreams(page);
+      const asked = new Set(); // stream ids whose playlist was requested
+      page.on('request', r => { const id = r.url().match(/streams\/([^/.]+)\.m3u8/)?.[1]; if (id) asked.add(id); });
+      await page.goto(url);
+      const first = tiles(page).first(), second = tiles(page).nth(1), last = tiles(page).last();
+      await expect(second).toHaveAttribute('data-state', 'live');
+      await first.locator('.actions button').click();
+      await expect(second).toHaveAttribute('data-state', 'idle');
+      await page.keyboard.press('Escape');
+      await expect(first).toHaveAttribute('data-state', 'live');
+      await expect(second).toHaveAttribute('data-state', 'live');
+      await page.waitForTimeout(CAMERAS.length * 250); // the start queue would have reached the last tile by now
+      await expect(last).toHaveAttribute('data-state', 'idle');
+      expect(asked.has(CAMERAS.at(-1).id)).toBe(false);
+      // Zoomed in further down: the page returns to that tile, and the ones at the top stay paused
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toHaveAttribute('data-state', 'live');
+      await last.locator('.actions button').click();
+      await page.keyboard.press('Escape');
+      await expect(last).toBeInViewport();
+      await expect(tiles(page).nth(CAMERAS.length - 2)).toHaveAttribute('data-state', 'live');
+      await expect(first).toHaveAttribute('data-state', 'idle');
+    });
+
     test('zoom in and back with Escape', async ({ page }) => {
       await mockStreams(page);
       await page.goto(url);
