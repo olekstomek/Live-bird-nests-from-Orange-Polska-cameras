@@ -57,12 +57,13 @@
       button.textContent = t.now;
       // Offline, a reload would replace the page with the browser's error page: wait for the network
       const offline = navigator.onLine === false;
-      if (ms <= 0 && !offline) {
+      // An open dialog covers the warning, and a reload would close it: wait until it is closed
+      if (ms <= 0 && !offline && !document.querySelector('dialog[open]')) {
         setCount(count + 1);
         location.reload();
         return;
       }
-      left.textContent = offline ? t.offline : t.left(Math.ceil(ms / 1000));
+      left.textContent = offline ? t.offline : t.left(Math.max(0, Math.ceil(ms / 1000)));
       tickTimer = setTimeout(tick, ms > 0 ? Math.ceil(ms % 1000) || 1000 : 1000);
     };
     tick();
@@ -88,6 +89,8 @@
   // hls.js is left to app.js, which knows whether the page can do without it (iframe mode, native HLS).
   addEventListener('error', e => {
     const el = e.target;
+    // Only our own files: a stylesheet or module added by a browser extension must not reload a working page
+    if (!(el.href || el.src || '').startsWith(new URL('.', location.href).href)) return;
     if (el.tagName === 'LINK' && el.rel === 'stylesheet') styleFailed = true;
     else if (!(el.tagName === 'SCRIPT' && el.type === 'module')) return;
     if (document.body) warn(); else addEventListener('DOMContentLoaded', warn);

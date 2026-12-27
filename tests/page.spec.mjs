@@ -196,6 +196,40 @@ for (const [version, url] of Object.entries(PAGES)) {
       expect(loads).toBe(1);
     });
 
+    test('the automatic reload waits until an open dialog is closed', async ({ page }) => {
+      await mockStreams(page);
+      let loads = 0;
+      page.on('request', r => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) loads++; });
+      await page.route('https://cdn.jsdelivr.net/**', route => route.abort());
+      await page.addInitScript(() => { HTMLMediaElement.prototype.canPlayType = () => ''; });
+      await page.clock.install();
+      await page.goto(url);
+      await expect(page.locator('.load-warning')).toBeVisible();
+      await page.locator('#camsBtn').click();
+      await page.clock.runFor(15_000);
+      await expect(page.locator('#camDialog')).toBeVisible();
+      await expect(page.locator('.load-warning')).toContainText('in 0 s.');
+      expect(loads).toBe(1);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#camDialog')).toBeHidden();
+      await page.clock.runFor(1_500);
+      await expect.poll(() => loads).toBe(2);
+    });
+
+    test('a failed stylesheet from elsewhere (e.g. a browser extension) does not warn', async ({ page }) => {
+      await mockStreams(page);
+      await page.goto(url);
+      await expect(tiles(page)).toHaveCount(CAMERAS.length);
+      await page.evaluate(() => new Promise(resolve => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://example.invalid/extension.css';
+        link.addEventListener('error', resolve); // runs after load-guard.js, which listens in the capture phase
+        document.head.append(link);
+      }));
+      await expect(page.locator('.load-warning')).toHaveCount(0);
+    });
+
     test('tile buttons are finger-sized on a touch screen', async ({ browser, baseURL }) => {
       const context = await browser.newContext({ baseURL, viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true });
       const page = await context.newPage();

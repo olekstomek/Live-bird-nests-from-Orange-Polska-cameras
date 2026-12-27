@@ -7,7 +7,7 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-ClhE1Lgri+k/eb+QkHxQ22sBit6DBYUmOUCPKKRvLY4=' 'sha256-Q01Atcujtei0HccDy6AwsXcFmdWahdaHWDb69XTcMiw=' 'sha256-73MJVjiS9qzxyaqVv+QTWQ4kOGKVdzrACxsar4P4VMk='; style-src 'self' 'sha256-2m3Pxk+CG/6+5cMQ9ffOIU3zICO7lC3BC5DqNmWicpA='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-ClhE1Lgri+k/eb+QkHxQ22sBit6DBYUmOUCPKKRvLY4=' 'sha256-V3ixmrSvbOaydDx88mF860dMMgv316zuPxJxObImYog=' 'sha256-73MJVjiS9qzxyaqVv+QTWQ4kOGKVdzrACxsar4P4VMk='; style-src 'self' 'sha256-2m3Pxk+CG/6+5cMQ9ffOIU3zICO7lC3BC5DqNmWicpA='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <!-- Color of the browser's or app's bar: js/theme.js keeps it in step with the theme -->
@@ -107,12 +107,13 @@
           button.textContent = t.now;
           // Offline, a reload would replace the page with the browser's error page: wait for the network
           const offline = navigator.onLine === false;
-          if (ms <= 0 && !offline) {
+          // An open dialog covers the warning, and a reload would close it: wait until it is closed
+          if (ms <= 0 && !offline && !document.querySelector('dialog[open]')) {
             setCount(count + 1);
             location.reload();
             return;
           }
-          left.textContent = offline ? t.offline : t.left(Math.ceil(ms / 1000));
+          left.textContent = offline ? t.offline : t.left(Math.max(0, Math.ceil(ms / 1000)));
           tickTimer = setTimeout(tick, ms > 0 ? Math.ceil(ms % 1000) || 1000 : 1000);
         };
         tick();
@@ -138,6 +139,8 @@
       // hls.js is left to app.js, which knows whether the page can do without it (iframe mode, native HLS).
       addEventListener('error', e => {
         const el = e.target;
+        // Only our own files: a stylesheet or module added by a browser extension must not reload a working page
+        if (!(el.href || el.src || '').startsWith(new URL('.', location.href).href)) return;
         if (el.tagName === 'LINK' && el.rel === 'stylesheet') styleFailed = true;
         else if (!(el.tagName === 'SCRIPT' && el.type === 'module')) return;
         if (document.body) warn(); else addEventListener('DOMContentLoaded', warn);
