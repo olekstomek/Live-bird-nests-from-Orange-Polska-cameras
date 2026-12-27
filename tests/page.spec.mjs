@@ -122,6 +122,80 @@ for (const [version, url] of Object.entries(PAGES)) {
       }
     });
 
+    test('a page that hangs on hls.js warns, reloads by itself, waits longer each time and then recovers', async ({ page }) => {
+      const problems = await watchProblems(page);
+      await mockStreams(page);
+      let hang = true, loads = 0;
+      page.on('request', r => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) loads++; });
+      await page.route('https://cdn.jsdelivr.net/**', route => (hang ? undefined : route.continue()));
+      await page.clock.install();
+      await page.goto(url, { waitUntil: 'commit' });
+      const box = page.locator('.load-warning');
+      await expect(page.locator('#camDialog')).toBeAttached(); // parsed up to the hls.js script
+      await page.clock.runFor(9_000);
+      await expect(box).toHaveCount(0);
+      await page.clock.runFor(1_500);
+      await expect(box).toContainText('Some parts of the page did not load.');
+      await expect(box).toContainText(/Reloading automatically in (10|9) s\./);
+      expect(loads).toBe(1);
+      await page.clock.runFor(10_000);
+      await expect.poll(() => loads).toBe(2);
+      // Still no answer: the next countdown is twice as long
+      await expect(page.locator('#camDialog')).toBeAttached();
+      await expect(box).toHaveCount(0);
+      await page.clock.runFor(10_500);
+      await expect(box).toContainText(/in (20|19) s\./);
+      // By hand, and this time everything loads
+      hang = false;
+      await box.getByRole('button', { name: 'Reload now' }).click();
+      await expect(tiles(page)).toHaveCount(CAMERAS.length);
+      await page.clock.runFor(15_000);
+      await expect(box).toHaveCount(0);
+      expect(loads).toBe(3);
+      expect(await page.evaluate(() => sessionStorage.getItem('multiCamReloads'))).toBeNull();
+      expect(problems).toEqual([]);
+    });
+
+    test('the load warning goes away when hls.js arrives late', async ({ page }) => {
+      await mockStreams(page);
+      let release;
+      const late = new Promise(resolve => { release = resolve; });
+      await page.route('https://cdn.jsdelivr.net/**', async route => { await late; await route.continue(); });
+      await page.clock.install();
+      await page.goto(url, { waitUntil: 'commit' });
+      await expect(page.locator('#camDialog')).toBeAttached();
+      await page.clock.runFor(10_500);
+      await expect(page.locator('.load-warning')).toBeVisible();
+      release();
+      await expect(tiles(page)).toHaveCount(CAMERAS.length);
+      await expect(page.locator('.load-warning')).toHaveCount(0);
+    });
+
+    test('hls.js blocked: warning at once, no reload while offline, none needed in iframe mode', async ({ page, context }) => {
+      await mockStreams(page);
+      let loads = 0;
+      page.on('request', r => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) loads++; });
+      await page.route('https://cdn.jsdelivr.net/**', route => route.abort());
+      // A browser without native HLS (recent Chrome has it, and then plays without hls.js)
+      await page.addInitScript(() => { HTMLMediaElement.prototype.canPlayType = () => ''; });
+      await page.clock.install();
+      await page.goto(url);
+      const box = page.locator('.load-warning');
+      await expect(box).toBeVisible();
+      await page.locator('#langBtn').click();
+      await page.clock.runFor(1_000);
+      await expect(box).toContainText('Nie wszystkie elementy strony się załadowały.');
+      await context.setOffline(true);
+      await page.clock.runFor(15_000);
+      await expect(box).toContainText('Brak sieci.');
+      expect(loads).toBe(1);
+      await context.setOffline(false);
+      await page.locator('#mode').selectOption('iframe');
+      await expect(box).toHaveCount(0);
+      await page.clock.runFor(15_000);
+      expect(loads).toBe(1);
+    });
+
     test('tile buttons are finger-sized on a touch screen', async ({ browser, baseURL }) => {
       const context = await browser.newContext({ baseURL, viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true });
       const page = await context.newPage();
@@ -928,6 +1002,15 @@ for (const [version, url] of Object.entries(PAGES)) {
       expect(await page2.evaluate(() => 'wakeLock' in navigator)).toBe(false);
       expect([...problems, ...problems2]).toEqual([]);
     });
+  });
+}
+
+for (const file of ['css/style.css', 'js/config.js']) {
+  test(`a missing ${file} shows the load warning`, async ({ page }) => {
+    await mockStreams(page);
+    await page.route(`**/${file}`, route => route.fulfill({ status: 404, body: 'Not found' }));
+    await page.goto('/');
+    await expect(page.locator('.load-warning')).toContainText('Some parts of the page did not load.');
   });
 }
 
