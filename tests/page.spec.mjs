@@ -468,6 +468,25 @@ for (const [version, url] of Object.entries(PAGES)) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     });
 
+    test('the color of the browser bar follows the theme', async ({ page }) => {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await mockStreams(page);
+      await page.goto(url);
+      // The bar is the page background: theme.js repeats the colors of css/style.css, and they must stay the same
+      const colors = () => page.evaluate(() => {
+        const probe = document.createElement('i');
+        probe.style.color = document.querySelector('meta[name="theme-color"]').content;
+        document.body.append(probe);
+        const bar = getComputedStyle(probe).color;
+        probe.remove();
+        return { bar, background: getComputedStyle(document.body).backgroundColor };
+      });
+      const dark = 'rgb(17, 19, 21)', light = 'rgb(241, 243, 245)';
+      expect(await colors()).toEqual({ bar: dark, background: dark });
+      await page.locator('#themeBtn').click();   // from automatic (dark) to light
+      expect(await colors()).toEqual({ bar: light, background: light });
+    });
+
     test('in the light theme the tiles stay dark, with light texts', async ({ page }) => {
       await mockStreams(page);
       await page.emulateMedia({ colorScheme: 'light' });
@@ -837,3 +856,40 @@ for (const [version, url] of Object.entries(PAGES)) {
     });
   });
 }
+
+test('the page can be installed as an app', async ({ playwright, baseURL, launchOptions }) => {
+  // The headless shell, Playwright's default, finds every page installable: only the full Chromium really checks
+  const browser = await playwright.chromium.launch({ ...launchOptions, channel: 'chromium' });
+  const page = await browser.newPage({ baseURL });
+  const problems = await watchProblems(page);
+  await mockStreams(page);
+  await page.goto('/');
+  const cdp = await page.context().newCDPSession(page);
+  // Chrome's own checks, with the manifest loaded under the page's CSP
+  const { errors, data } = await cdp.send('Page.getAppManifest');
+  expect(errors).toEqual([]);
+  // Test contexts are incognito, where Chrome never installs apps: that error, and only that one, also shows the check ran
+  await expect.poll(async () => (await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.map(e => e.errorId))
+    .toEqual(['in-incognito']);
+  // Every icon exists and is as big as the manifest says. The favicon and the iOS icon, linked in <head>, are checked too
+  const sizeOf = src => page.evaluate(async src => {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    return `${img.naturalWidth}x${img.naturalHeight}`;
+  }, src);
+  for (const icon of JSON.parse(data).icons) {
+    const size = await sizeOf(icon.src);
+    if (icon.sizes !== 'any') expect(size, icon.src).toBe(icon.sizes);
+  }
+  await sizeOf(await page.locator('link[rel="icon"]').getAttribute('href'));
+  expect(await sizeOf(await page.locator('link[rel="apple-touch-icon"]').getAttribute('href'))).toBe('180x180');
+  expect(problems).toEqual([]);
+  await browser.close();
+});
+
+test('the single-file version refers to no other files of the page', async ({ page }) => {
+  await mockStreams(page);
+  await page.goto('/single-file/');
+  await expect(page.locator('link')).toHaveCount(0);
+});

@@ -5,9 +5,14 @@
 (() => {
   const THEMES = ['auto', 'light', 'dark'];
   const systemLight = matchMedia('(prefers-color-scheme: light)');
+  // <meta name="theme-color">: the bar of the browser or of the installed app. Same as --bg in css/style.css,
+  // which has not loaded yet when this runs.
+  const BAR_COLORS = { dark: '#111315', light: '#f1f3f5' };
   let choice = 'auto';
   const apply = () => {
-    document.documentElement.dataset.theme = choice !== 'auto' ? choice : systemLight.matches ? 'light' : 'dark';
+    const theme = choice !== 'auto' ? choice : systemLight.matches ? 'light' : 'dark';
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').content = BAR_COLORS[theme];
   };
   window.pageTheme = {
     get choice() { return choice; },

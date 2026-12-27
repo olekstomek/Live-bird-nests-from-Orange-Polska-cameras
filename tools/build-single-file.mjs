@@ -10,6 +10,7 @@
 // That only works if top-level names are unique across modules and imports use no aliases. The script checks
 // both, and then parses the joined script with `node --check`, which catches any duplicate declaration the
 // quick name check missed (e.g. the second name in `const a = 1, b = 2`).
+// The links to the web app manifest and the icons are left out: they are separate files, and only the main page is installable.
 // CSP: the inline <script>s and <style> get their sha256 hashes added to the Content-Security-Policy meta tag.
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
@@ -23,6 +24,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'single-file', 'index.html');
 const CSS_LINK = '<link rel="stylesheet" href="css/style.css">';
 const THEME_SCRIPT = '<script src="js/theme.js"></script>'; // classic script in <head>, inlined on its own
+// The comment, the <link>s and the iOS app name, up to the next comment
+const INSTALL_RE = /^[ \t]*<!-- Installing the page[^\n]*-->\n(?:[ \t]*<(?:link|meta)[^\n]*>\n)+/m;
 const ENTRY_RE = /^[ \t]*<!--[^\n]*-->\n([ \t]*)<script type="module" src="(js\/[^"]+)"><\/script>\n/m;
 const IMPORT_RE = /^import\s[\s\S]*?\sfrom\s+'(\.\/[^']+)';[ \t]*\n/gm;
 const EXPORT_RE = /^export\s+(?=(?:const|let|function|class|async\s+function)\s)/gm;
@@ -67,6 +70,7 @@ function inlineModules(entry) {
 let html = read('index.html');
 if (!html.includes(CSS_LINK)) fail(`index.html: "${CSS_LINK}" not found`);
 if (!html.includes(THEME_SCRIPT)) fail(`index.html: "${THEME_SCRIPT}" not found`);
+if (!INSTALL_RE.test(html)) fail('index.html: the "Installing the page" comment with the manifest and icon links not found');
 const entry = html.match(ENTRY_RE);
 if (!entry) fail('index.html: entry <script type="module" src="js/..."> (with a comment line above it) not found');
 if (!html.includes(HTML_TAG)) fail(`index.html: "${HTML_TAG}" not found`);
@@ -100,6 +104,7 @@ html = html
   .replace(HTML_TAG, `${HTML_TAG}\n<!-- GENERATED from index.html, css/ and js/ by tools/build-single-file.mjs. Do not edit by hand. -->`)
   .replace(CSP_RE, (_m, pre, csp, post) =>
     pre + addSource(addSource(csp, 'script-src', `${sha(themeScript)} ${sha(script)}`), 'style-src', sha(style)) + post)
+  .replace(INSTALL_RE, '')
   .replace(THEME_SCRIPT, () => `<script>${themeScript}</script>`)
   .replace(CSS_LINK, () => `<style>${style}</style>`)
   .replace(ENTRY_RE, () => `${pad}<script type="module">${script}</script>\n`);
