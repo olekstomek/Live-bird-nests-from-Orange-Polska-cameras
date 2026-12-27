@@ -44,7 +44,9 @@ js/app.js                    entry point: grid, zoom, visibility, language
 single-file/index.html       the same page in one file (GENERATED, do not edit)
 tools/build-single-file.mjs  generator of the single-file version
 tools/serve.mjs              tiny static HTTP server for local testing
+tools/check-streams.mjs      daily check of the real streams and of the source camera list
 tests/page.spec.mjs          browser tests (Playwright) of both versions
+tests/check-streams.spec.mjs tests of the daily check, with a fake network
 ```
 
 The page is plain ES modules, with no build step and no npm dependencies. The only library, hls.js, is loaded from jsDelivr with an SRI hash. A Content-Security-Policy meta tag allows only jsDelivr, Orange's CDN and player.syntion.pl. `package.json` holds development tools only (Playwright for the tests).
@@ -93,6 +95,17 @@ npm test
 The browser tests open both versions of the page in Chromium, with the Orange CDN and player.syntion.pl mocked, so they don't depend on which cameras are on air. They check that the page loads with no JavaScript errors and no CSP violations, the retry after a missing stream and its countdown, the restart when the network is back, the camera dialog and saved preferences, the language switch, the color theme, zoom and iframe mode.
 
 The `.github/workflows/ci.yml` workflow runs on every pull request and on pushes to `main`: one job checks that the single-file version is up to date (`--check`), the other runs the browser tests.
+
+## Daily check of the streams
+
+The `.github/workflows/streams.yml` workflow runs once a day (and on demand: **Actions → Camera streams → Run workflow**) and asks the real servers two things:
+
+- Does the `.m3u8` address of every camera still respond with a playlist? Each one is tried up to 3 times.
+- Does the camera list on [player.syntion.pl](https://player.syntion.pl/) hold a stream that is missing from `js/config.js`?
+
+The run fails when an address stops responding, a new camera appears or the source list can't be read. GitHub then notifies the person who last changed its schedule, and the run summary has a table with all the cameras. These are only warnings: an ended broadcast (the address still works), a camera no longer on the source list, and a camera listed in `KNOWN_OFFLINE` in `tools/check-streams.mjs`. Add a camera there when it is off for longer, so that the check doesn't fail every day because of it.
+
+The same check runs locally with `node tools/check-streams.mjs`. In a public repository GitHub turns scheduled workflows off after 60 days without any activity in the repository; they can be turned on again in the **Actions** tab.
 
 ## Adding a camera
 
@@ -184,6 +197,17 @@ npm test
 Testy w przeglądarce otwierają obie wersje strony w Chromium, z podstawionym CDN Orange i player.syntion.pl, więc nie zależą od tego, które kamery akurat nadają. Sprawdzają, że strona ładuje się bez błędów JavaScript i bez naruszeń CSP, ponawianie po brakującym strumieniu i odliczanie do niego, ponowny start po powrocie sieci, okno „Kamery” i zapamiętane ustawienia, przełączanie języka, motyw, powiększenie i tryb iframe.
 
 Workflow `.github/workflows/ci.yml` działa przy każdym PR i pushu do `main`: jedno zadanie sprawdza, czy wersja jednoplikowa jest aktualna (`--check`), drugie uruchamia testy w przeglądarce.
+
+## Codzienne sprawdzanie strumieni
+
+Workflow `.github/workflows/streams.yml` działa raz dziennie (i na żądanie: **Actions → Camera streams → Run workflow**) i pyta prawdziwe serwery o dwie rzeczy:
+
+- Czy adres `.m3u8` każdej kamery nadal odpowiada playlistą? Każdy jest sprawdzany do 3 razy.
+- Czy na liście kamer na [player.syntion.pl](https://player.syntion.pl/) jest strumień, którego nie ma w `js/config.js`?
+
+Uruchomienie kończy się błędem, gdy adres przestanie odpowiadać, pojawi się nowa kamera albo nie da się odczytać listy źródłowej. GitHub powiadamia wtedy osobę, która ostatnio zmieniła harmonogram, a podsumowanie uruchomienia zawiera tabelę wszystkich kamer. Tylko ostrzeżeniem są: zakończona transmisja (adres nadal działa), kamera, która zniknęła z listy źródłowej, i kamera wpisana do `KNOWN_OFFLINE` w `tools/check-streams.mjs`. Warto dopisać tam kamerę wyłączoną na dłużej, żeby sprawdzenie nie kończyło się przez nią błędem każdego dnia.
+
+To samo sprawdzenie lokalnie: `node tools/check-streams.mjs`. W publicznym repozytorium GitHub wyłącza workflow uruchamiane według harmonogramu po 60 dniach bez żadnej aktywności w repozytorium; można je włączyć ponownie w zakładce **Actions**.
 
 ## Dodanie kamery
 
