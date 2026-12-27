@@ -24,6 +24,8 @@ An unofficial page that shows all the bird nest cameras published by Orange Pols
 
 ![The “Cameras” dialog: which cameras are shown and in what order](docs/cameras-dialog-en.jpg)
 
+![The page in the light theme](docs/screenshot-light-en.jpg)
+
 ## Structure
 
 ```
@@ -131,6 +133,8 @@ Nieoficjalna strona, która pokazuje naraz obraz ze wszystkich kamer przy gniazd
 - Ustawienia zapisuje tylko przeglądarka (`localStorage`, klucz `multiCamPrefs`).
 
 ![Okno „Kamery”: które kamery są widoczne i w jakiej kolejności](docs/cameras-dialog-pl.jpg)
+
+![Strona w jasnym motywie](docs/screenshot-light-pl.jpg)
 
 ## Struktura
 
