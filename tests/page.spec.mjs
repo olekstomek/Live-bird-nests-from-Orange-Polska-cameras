@@ -290,6 +290,82 @@ for (const [version, url] of Object.entries(PAGES)) {
       expect(problems).toEqual([]);
     });
 
+    test('the camera dialog marks the cameras that are not streaming, also those not selected', async ({ page }) => {
+      const problems = await watchProblems(page);
+      const [ended, missing, unreachable] = CAMERAS;
+      let endedIsBack = false;
+      await page.addInitScript(([key, off]) => localStorage.setItem(key, JSON.stringify({ off })),
+        [PREFS_KEY, CAMERAS.slice(1).map(c => c.id)]);
+      await mockLiveStreams(page);
+      await page.route(/\.m3u8$/, route => {
+        const reqUrl = route.request().url();
+        const headers = { 'Access-Control-Allow-Origin': '*' };
+        if (reqUrl.includes(ended.id) && !endedIsBack) return route.fulfill({ status: 200, headers, body: ENDED_PLAYLIST });
+        if (reqUrl.includes(missing.id)) return route.fulfill({ status: 404, headers, body: 'Not found' });
+        if (reqUrl.includes(unreachable.id)) return route.abort('connectionfailed');
+        return route.fallback();
+      });
+      await page.goto(url);
+      const row = cam => page.locator(`#camList li[data-id="${cam.id}"]`);
+      const badges = page.locator('#camList .status:visible');
+      await page.locator('#camsBtn').click();
+      // Only these two: no answer at all (the third camera) says nothing about the camera
+      await expect(badges).toHaveText(['off air', 'off air']);
+      await expect(row(ended).locator('.status')).toHaveAttribute('title', 'Stream ended');
+      await expect(row(missing).locator('.status')).toHaveAttribute('title', 'No signal (404)');
+      await expect(row(missing).getByRole('checkbox')).toHaveAccessibleName(`${missing.name} off air`);
+      // The results came in without moving the focus, and stay when the list is rendered again
+      await expect(row(ended).getByRole('checkbox')).toBeFocused();
+      await row(missing).getByRole('checkbox').check();
+      await expect(badges).toHaveCount(2);
+
+      // Checked again each time the dialog opens
+      await page.keyboard.press('Escape');
+      endedIsBack = true;
+      await page.locator('#camsBtn').click();
+      await expect(badges).toHaveCount(1);
+      await expect(row(missing).locator('.status')).toBeVisible();
+      // The two deliberate failures are logged by the browser itself; nothing else may be
+      expect(problems.filter(p => !/Failed to load resource/.test(p))).toEqual([]);
+    });
+
+    test('opening the camera dialog again does not wait for a check that got no answer yet', async ({ page }) => {
+      let networkIsBack = false;
+      const held = [];
+      await mockStreams(page); // every stream has ended
+      await page.goto(url);
+      await expect(tiles(page).first()).toHaveAttribute('data-state', 'ended');
+      await page.route(/\.m3u8$/, route => (networkIsBack ? route.fallback() : void held.push(route)));
+      await page.locator('#camsBtn').click();
+      await expect.poll(() => held.length).toBeGreaterThanOrEqual(CAMERAS.length);
+      await page.keyboard.press('Escape');
+
+      networkIsBack = true;
+      const badges = page.locator('#camList .status:visible');
+      await page.locator('#camsBtn').click();
+      await expect(badges).toHaveCount(CAMERAS.length);
+      // The first check ends without an answer only now: it must not remove the newer results
+      const failed = [];
+      page.on('requestfailed', r => failed.push(r.url()));
+      await Promise.all(held.map(route => route.abort('connectionfailed')));
+      await expect.poll(() => failed.length).toBe(held.length);
+      await page.evaluate(() => new Promise(done => setTimeout(done)));
+      await expect(badges).toHaveCount(CAMERAS.length);
+    });
+
+    test('the "off air" badge fits next to the arrow buttons on a 320 px phone', async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width: 320, height: 800 }, hasTouch: true, isMobile: true });
+      const page = await context.newPage();
+      await mockStreams(page);
+      await page.goto(url);
+      await page.locator('#camsBtn').click();
+      const badge = page.locator('#camList .status:visible').first();
+      await expect(badge).toHaveText('off air');
+      const [b, up] = [await badge.boundingBox(), await page.locator('#camList [data-act="up"]').first().boundingBox()];
+      expect(b.x + b.width).toBeLessThanOrEqual(up.x);
+      await context.close();
+    });
+
     test('"Remember for the next visit" switched off keeps the selection for this visit only', async ({ page }) => {
       await mockStreams(page);
       await page.goto(url);

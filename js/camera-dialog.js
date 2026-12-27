@@ -1,6 +1,8 @@
 // The "Cameras" dialog: pick cameras and set their order (checkboxes, arrow buttons, mouse drag and drop).
+// It also marks the cameras that are not streaming at the moment.
 import { tr, camName } from './i18n.js';
 import { el, closeOnBackdrop } from './dom.js';
+import { checkStream } from './camera-status.js';
 import { camById, sel, setSel, defaultSelection, normalize, selectedCount, isDefault, moveCam } from './selection.js';
 
 /** app.js sets applySelection: syncs the grid with the selection and saves it. */
@@ -10,6 +12,32 @@ export const $dlg = document.getElementById('camDialog');
 export const $camsBtn = document.getElementById('camsBtn');
 const $camList = document.getElementById('camList');
 
+// Results of checkStream() by camera id. The tiles can't tell: one that is not selected, paused or off screen has not
+// asked the server, so the dialog checks every camera itself each time it opens.
+const camStatus = new Map();
+let checkRun = 0; // number of the newest check
+/** Marks only a camera known to be off. "No answer" shows nothing: it is probably our network. */
+function renderStatus(li) {
+  const status = camStatus.get(li.dataset.id) ?? 'live';
+  const badge = li.querySelector('.status');
+  badge.hidden = status === 'live';
+  badge.textContent = badge.hidden ? '' : tr('notStreaming');
+  badge.title = badge.hidden ? '' : status === 'ended' ? tr('notStreamingEnded') : tr('noSignalCode', status);
+}
+const camRow = id => $camList.querySelector(`li[data-id="${CSS.escape(id)}"]`);
+function checkCameras() {
+  const run = ++checkRun;
+  for (const id of camById.keys()) {
+    checkStream(id).then(status => {
+      if (run !== checkRun) return; // the dialog was opened again: only the newest check counts
+      camStatus.set(id, status);
+      // Only the badge: rendering the whole list again would drop the focus or a drag in progress
+      const li = camRow(id);
+      if (li) renderStatus(li);
+    });
+  }
+}
+
 export function renderCamList() {
   const last = selectedCount() - 1;
   const row = (id, i) => {
@@ -17,10 +45,13 @@ export function renderCamList() {
     const li = el('li', { draggable: on, className: on ? '' : 'off' },
       el('span', { className: 'pos', textContent: on ? `${i + 1}.` : '' }),
       el('span', { className: 'handle', textContent: on ? '⠿' : '', title: on ? tr('dragTitle') : '' }),
-      el('label', {}, el('input', { type: 'checkbox', checked: on }), el('span', { textContent: camName(cam) })),
+      el('label', {}, el('input', { type: 'checkbox', checked: on }), el('span', { className: 'cam-text' },
+        // The status is in the label, so a screen reader reads it with the camera name
+        el('span', { className: 'cam-name', textContent: camName(cam) }), ' ', el('span', { className: 'status' }))),
       el('button', { type: 'button', textContent: '↑', disabled: !on || i === 0, hidden: !on, title: tr('up') }),
       el('button', { type: 'button', textContent: '↓', disabled: !on || i === last, hidden: !on, title: tr('down') }));
     li.dataset.id = id;
+    renderStatus(li);
     li.querySelector('.handle').setAttribute('aria-hidden', 'true');
     const [up, down] = li.querySelectorAll('button');
     up.dataset.act = 'up'; up.setAttribute('aria-label', tr('upAria', camName(cam)));
@@ -52,7 +83,7 @@ function refreshList(id, act) {
   dialogHooks.applySelection();
   renderCamList();
   if (!id) return;
-  const li = $camList.querySelector(`li[data-id="${CSS.escape(id)}"]`);
+  const li = camRow(id);
   let target = li?.querySelector(act === 'toggle' ? 'input' : `[data-act="${act}"]`);
   if (target?.disabled) target = li.querySelector('button:not(:disabled)');
   target?.focus();
@@ -153,6 +184,7 @@ $camList.addEventListener('dragend', () => {
 
 $camsBtn.addEventListener('click', () => {
   renderCamList();
+  checkCameras();
   $dlg.showModal();
   $camList.querySelector('input')?.focus(); // start on the list, not on "Zaznacz wszystkie"
 });

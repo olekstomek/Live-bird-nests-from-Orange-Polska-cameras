@@ -7,7 +7,7 @@
   <!-- CSP as a meta tag (GitHub Pages sets no headers). hls.js comes from jsDelivr, streams from Orange's CDN
        (redir.cache.orange.pl redirects to ecXX-wawY.cache.orange.pl), MSE media and the hls.js worker are blob: URLs.
        tools/build-single-file.mjs adds the hashes of the inline script and style to the single-file version. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-ClhE1Lgri+k/eb+QkHxQ22sBit6DBYUmOUCPKKRvLY4=' 'sha256-mIl9labUNWS6pQNkO5ORz7pFlnCaNgfW4w8+8H3kXL4='; style-src 'self' 'sha256-xOdbfjSMWuuT6BbiIe4kP6T5LDOYYdykcmcA5MPy6/8='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-ClhE1Lgri+k/eb+QkHxQ22sBit6DBYUmOUCPKKRvLY4=' 'sha256-RhJrfqx7gnJ5YXcOZhQXcA2h6ZR4kYM768UX9kfJW9Y='; style-src 'self' 'sha256-1jjpUdj657vQtElHFYQP9mYZYG9cIcWxodKd68UaWDI='; img-src 'self' data:; connect-src https://*.cache.orange.pl; media-src blob: https://*.cache.orange.pl; worker-src blob:; frame-src https://player.syntion.pl; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Gniazda ptaków na żywo z kamer Orange Polska</title>
   <meta name="description" content="Gniazda ptaków na żywo z kamer Orange Polska: wiele kamer naraz na jednej stronie. Live bird nests from Orange Polska cameras, all at once.">
   <!-- Color of the browser's or app's bar: js/theme.js keeps it in step with the theme -->
@@ -63,7 +63,7 @@
       --hover: rgba(255,255,255,.04);
     }
     /* Light palette. data-theme is always "dark" or "light": js/theme.js resolves "auto".
-       The state colors are only used on the tiles. The orange is darker, to be readable as text on white. */
+       The other state colors are only used on the tiles. The orange is darker, to be readable as text on white. */
     :root[data-theme="light"] {
       color-scheme: light;
       --bg: #f1f3f5;
@@ -71,6 +71,7 @@
       --border: #cdd2d8;
       --text: #1b1e21;
       --muted: #5a6067;
+      --err: #c5221f;
       --accent: #b85000;
       --header: rgba(255,255,255,.92);
       --hover: rgba(0,0,0,.05);
@@ -196,7 +197,10 @@
     .cam-list .pos { width: 2.2em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
     .cam-list .handle { width: 1em; text-align: center; cursor: grab; color: var(--muted); user-select: none; flex: none; }
     .cam-list label { flex: 1; display: flex; gap: 8px; align-items: center; cursor: pointer; min-width: 0; }
-    .cam-list label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cam-list .cam-text { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; } /* phones: the status goes below the name */
+    .cam-list .cam-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cam-list .status { flex: none; padding: 0 7px; border: 1px solid; border-radius: 9px; font-size: 11px; color: var(--err); }
+    .cam-list .status[hidden] { display: none; }
     .cam-list button { padding: 2px 9px; flex: none; }
     .cam-list button:disabled { opacity: .3; cursor: default; border-color: var(--border); }
     /* Touch screens: bigger arrow buttons (finger-sized targets) */
@@ -345,6 +349,7 @@
     const START_STAGGER_MS = 250;
     const STALL_MIN_MS = 30_000;            // watchdog: this long without progress = stream is stuck (at least 3 × segment duration)
     const ENDED_CHECK_MS = 10 * 60_000;     // an ended stream is rechecked rarely, with a plain fetch of the playlist
+    const STATUS_TIMEOUT_MS = 10_000;        // checking whether a camera is on air: no answer for this long = unknown
     const BG_VOLUME = 0.0001;               // "Background tab: keep playing": unmuted at -80 dB, inaudible (see applyBgAudio)
     const LIVE_CATCH_UP_S = 15;             // resumed or back in the tab: this far (s) behind the live edge = jump to the edge
     const SUMMARY_ANNOUNCE_MS = 2000;       // the summary is announced to screen readers after this much quiet
@@ -392,6 +397,7 @@
         resetTitle: 'Wszystkie kamery w kolejności z konfiguracji', done: 'Gotowe',
         onTitle: 'Wybrane (w kolejności w siatce)', offTitle: 'Niewybrane (zaznacz, żeby dodać na koniec)',
         noneSel: 'Brak. Zaznacz kamery poniżej.',
+        notStreaming: 'nie nadaje', notStreamingEnded: 'Transmisja zakończona',
         dragTitle: 'Przeciągnij, żeby zmienić kolejność', up: 'Wyżej', down: 'Niżej',
         upAria: n => `Przesuń wyżej: ${n}`, downAria: n => `Przesuń niżej: ${n}`,
         pos: (n, p, c) => `${n}: pozycja ${p} z ${c}`,
@@ -446,6 +452,7 @@
         resetTitle: 'All cameras in the configured order', done: 'Done',
         onTitle: 'Selected (in grid order)', offTitle: 'Not selected (tick to add at the end)',
         noneSel: 'None. Tick cameras below.',
+        notStreaming: 'off air', notStreamingEnded: 'Stream ended',
         dragTitle: 'Drag to change the order', up: 'Up', down: 'Down',
         upAria: n => `Move up: ${n}`, downAria: n => `Move down: ${n}`,
         pos: (n, p, c) => `${n}: position ${p} of ${c}`,
@@ -481,6 +488,21 @@
 
     const tr = (key, ...args) => { const v = I18N[lang][key] ?? I18N.pl[key]; return typeof v === 'function' ? v(...args) : v; };
     const camName = cam => (lang === 'en' && cam.en) || cam.name;
+
+    // ---- js/camera-status.js ----
+    // Is a camera on air? One small request for its playlist, without playing anything.
+
+    /**
+     * 'live', 'ended' (the playlist has #EXT-X-ENDLIST), an HTTP error code (e.g. 404), or null when there was no answer:
+     * that says more about our network than about the camera.
+     */
+    async function checkStream(id) {
+      try {
+        const r = await fetch(`${STREAM_BASE}${id}.m3u8`, { cache: 'no-store', signal: AbortSignal.timeout?.(STATUS_TIMEOUT_MS) });
+        if (!r.ok) return r.status;
+        return (await r.text()).includes('#EXT-X-ENDLIST') ? 'ended' : 'live';
+      } catch { return null; }
+    }
 
     // ---- js/tile.js ----
     // One tile = one camera: the player (hls.js, native HLS or iframe), its state, timers and retries.
@@ -793,11 +815,7 @@
         const gen = this.gen;
         this.endedTimer = setTimeout(async () => {
           this.endedTimer = null;
-          let resumed = false;
-          try {
-            const r = await fetch(this.streamUrl, { cache: 'no-store' });
-            resumed = r.ok && !(await r.text()).includes('#EXT-X-ENDLIST');
-          } catch { /* still treated as ended */ }
+          const resumed = await checkStream(this.cam.id) === 'live'; // an error or no answer: still treated as ended
           if (gen !== this.gen) return;  // a reload happened in the meantime
           if (resumed) this.start(); else this.markEnded();
         }, ENDED_CHECK_MS);
@@ -982,6 +1000,7 @@
 
     // ---- js/camera-dialog.js ----
     // The "Cameras" dialog: pick cameras and set their order (checkboxes, arrow buttons, mouse drag and drop).
+    // It also marks the cameras that are not streaming at the moment.
 
     /** app.js sets applySelection: syncs the grid with the selection and saves it. */
     const dialogHooks = { applySelection: () => {} };
@@ -990,6 +1009,32 @@
     const $camsBtn = document.getElementById('camsBtn');
     const $camList = document.getElementById('camList');
 
+    // Results of checkStream() by camera id. The tiles can't tell: one that is not selected, paused or off screen has not
+    // asked the server, so the dialog checks every camera itself each time it opens.
+    const camStatus = new Map();
+    let checkRun = 0; // number of the newest check
+    /** Marks only a camera known to be off. "No answer" shows nothing: it is probably our network. */
+    function renderStatus(li) {
+      const status = camStatus.get(li.dataset.id) ?? 'live';
+      const badge = li.querySelector('.status');
+      badge.hidden = status === 'live';
+      badge.textContent = badge.hidden ? '' : tr('notStreaming');
+      badge.title = badge.hidden ? '' : status === 'ended' ? tr('notStreamingEnded') : tr('noSignalCode', status);
+    }
+    const camRow = id => $camList.querySelector(`li[data-id="${CSS.escape(id)}"]`);
+    function checkCameras() {
+      const run = ++checkRun;
+      for (const id of camById.keys()) {
+        checkStream(id).then(status => {
+          if (run !== checkRun) return; // the dialog was opened again: only the newest check counts
+          camStatus.set(id, status);
+          // Only the badge: rendering the whole list again would drop the focus or a drag in progress
+          const li = camRow(id);
+          if (li) renderStatus(li);
+        });
+      }
+    }
+
     function renderCamList() {
       const last = selectedCount() - 1;
       const row = (id, i) => {
@@ -997,10 +1042,13 @@
         const li = el('li', { draggable: on, className: on ? '' : 'off' },
           el('span', { className: 'pos', textContent: on ? `${i + 1}.` : '' }),
           el('span', { className: 'handle', textContent: on ? '⠿' : '', title: on ? tr('dragTitle') : '' }),
-          el('label', {}, el('input', { type: 'checkbox', checked: on }), el('span', { textContent: camName(cam) })),
+          el('label', {}, el('input', { type: 'checkbox', checked: on }), el('span', { className: 'cam-text' },
+            // The status is in the label, so a screen reader reads it with the camera name
+            el('span', { className: 'cam-name', textContent: camName(cam) }), ' ', el('span', { className: 'status' }))),
           el('button', { type: 'button', textContent: '↑', disabled: !on || i === 0, hidden: !on, title: tr('up') }),
           el('button', { type: 'button', textContent: '↓', disabled: !on || i === last, hidden: !on, title: tr('down') }));
         li.dataset.id = id;
+        renderStatus(li);
         li.querySelector('.handle').setAttribute('aria-hidden', 'true');
         const [up, down] = li.querySelectorAll('button');
         up.dataset.act = 'up'; up.setAttribute('aria-label', tr('upAria', camName(cam)));
@@ -1032,7 +1080,7 @@
       dialogHooks.applySelection();
       renderCamList();
       if (!id) return;
-      const li = $camList.querySelector(`li[data-id="${CSS.escape(id)}"]`);
+      const li = camRow(id);
       let target = li?.querySelector(act === 'toggle' ? 'input' : `[data-act="${act}"]`);
       if (target?.disabled) target = li.querySelector('button:not(:disabled)');
       target?.focus();
@@ -1133,6 +1181,7 @@
 
     $camsBtn.addEventListener('click', () => {
       renderCamList();
+      checkCameras();
       $dlg.showModal();
       $camList.querySelector('input')?.focus(); // start on the list, not on "Zaznacz wszystkie"
     });
